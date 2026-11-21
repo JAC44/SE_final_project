@@ -1,0 +1,123 @@
+@startuml sf1-sequence
+' 子功能 1 時序圖：老師登入、學生加入、階段切換與同步
+skinparam defaultFontName "Microsoft JhengHei"
+skinparam shadowing false
+skinparam sequenceMessageAlign left
+title 子功能 1 — 時序圖（登入、組別加入、階段同步）
+
+actor "老師" as T
+participant "老師前端" as TUI
+actor "學生" as S
+participant "學生前端" as SUI
+participant "API 介面層" as API
+participant "TeacherAuthService" as Auth
+participant "GroupRegistry" as Groups
+participant "SessionRegistry" as Sessions
+participant "ActivityPhaseManager" as Phase
+participant "QuestionCountProvider\n(子功能 2)" as QCount
+participant "PhaseBroadcaster" as BC
+
+== 1. 老師登入（每個新分頁都需重新登入，不使用 Cookie） ==
+T -> TUI : 輸入帳號、密碼
+TUI -> API : 登入要求(account, password)
+API -> Auth : login(account, password)
+alt 帳密正確（T001 / T001，僅供示範）
+  Auth -> Sessions : register(TeacherSession)
+  Auth --> API : TeacherSession
+  API -> Phase : currentPhase()
+  Phase --> API : 目前階段
+  API --> TUI : 登入成功 + 目前階段 + 組別與成員數
+  TUI -> API : 建立即時通知通道(sessionId)
+  TUI --> T : 顯示老師控制台
+else 帳密錯誤或留空
+  Auth --> API : 驗證失敗
+  API --> TUI : 錯誤「帳號或密碼錯誤」
+  TUI --> T : 留在登入畫面並顯示提示
+end
+
+== 2. 學生以組別代碼加入（每個新分頁視為新成員） ==
+S -> SUI : 輸入組別代碼
+alt 代碼空白
+  SUI --> S : 提示「請輸入組別代碼」
+else 有輸入
+  SUI -> API : 加入要求(code)
+  API -> Groups : join(code)
+  Groups -> Groups : 去除空白、不分大小寫比對
+  alt 代碼存在
+    Groups -> Sessions : register(StudentMember)
+    Groups --> API : StudentMember(group)
+    API -> Phase : currentPhase()
+    Phase --> API : 目前階段
+    API --> SUI : 加入成功 + 組別 + 目前階段
+    SUI -> API : 建立即時通知通道(sessionId)
+    SUI --> S : 顯示學生畫面（僅自己組別與階段）
+    API -> BC : 通知老師成員數變更
+    BC -> TUI : 更新各組成員數
+  else 代碼不存在
+    Groups --> API : 錯誤
+    API --> SUI : 錯誤「組別代碼不存在」
+    SUI --> S : 留在加入畫面並顯示提示
+  end
+end
+
+== 3. 老師開啟搶答並同步階段 ==
+T -> TUI : 按下「開啟搶答」
+TUI -> API : 階段切換要求(sessionId, 開啟搶答)
+API -> Phase : openAnswering(session)
+Phase -> Sessions : isTeacher(sessionId)
+alt 非老師身分
+  Phase --> API : 拒絕（無權限）
+  API --> TUI : 錯誤
+else 老師身分
+  Phase -> QCount : getQuestionCount()
+  alt 題目數 = 0
+    Phase --> API : 拒絕「尚未匯入題目，無法開啟搶答」
+    API --> TUI : 顯示提示，階段維持「準備中」
+  else 目前階段不是「準備中」（重複或同時操作）
+    Phase --> API : 拒絕 + 目前階段
+    API --> TUI : 顯示目前階段
+  else 題目數 > 0 且為「準備中」
+    Phase -> Phase : 轉換為「搶答中」
+    Phase -> BC : broadcast(PhaseChangeNotice: 搶答中)
+    BC -> Sessions : allSessions()
+    Sessions --> BC : 所有老師連線與學生成員
+    par 2 秒內推送至全部連線
+      BC -> TUI : 階段 = 搶答中
+      TUI --> T : 更新階段與按鈕（僅「結束搶答」可用）
+    else
+      BC -> SUI : 階段 = 搶答中
+      SUI --> S : 畫面顯示「搶答中」
+    end
+    Phase --> API : 成功
+  end
+end
+
+== 4. 老師結束搶答並同步階段 ==
+T -> TUI : 按下「結束搶答」
+TUI -> API : 階段切換要求(sessionId, 結束搶答)
+API -> Phase : endAnswering(session)
+Phase -> Sessions : isTeacher(sessionId)
+Phase -> Phase : 確認目前為「搶答中」並轉換為「已結束」
+Phase -> BC : broadcast(PhaseChangeNotice: 已結束)
+par
+  BC -> TUI : 階段 = 已結束
+else
+  BC -> SUI : 階段 = 已結束
+  SUI --> S : 畫面顯示「已結束」
+end
+
+== 5. 斷線恢復與離開 ==
+SUI -> API : 重新連線(sessionId)
+alt 伺服器仍認得該成員
+  API -> Phase : currentPhase()
+  API --> SUI : 目前階段（覆蓋過時畫面）
+else 伺服器已不認得（如伺服器重啟）
+  API --> SUI : 需重新加入
+  SUI --> S : 回到組別加入畫面
+end
+S -> SUI : 關閉或重新整理分頁
+SUI -> API : 連線中斷
+API -> Sessions : remove(sessionId)
+API -> BC : 通知老師成員數變更
+BC -> TUI : 更新各組成員數
+@enduml

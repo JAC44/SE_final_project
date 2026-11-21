@@ -1,0 +1,127 @@
+@startuml sf1-class
+' 子功能 1 類別圖：登入、組別加入與活動階段同步
+skinparam defaultFontName "Microsoft JhengHei"
+skinparam shadowing false
+skinparam classAttributeIconSize 0
+hide empty members
+title 子功能 1 — 類別圖（身分、組別、成員、活動階段）
+
+enum ActivityPhase <<活動階段>> {
+  PREPARING : 準備中
+  ANSWERING : 搶答中
+  ENDED : 已結束
+  RESULT_PUBLISHED : 結果已公布
+  --
+  +canTransitionTo(next: ActivityPhase): bool
+}
+
+class Activity <<活動>> {
+  -phase: ActivityPhase = PREPARING
+  +getPhase(): ActivityPhase
+  +transitionTo(next: ActivityPhase): void
+}
+
+interface QuestionCountProvider <<子功能 2 提供>> {
+  +getQuestionCount(): int
+}
+
+class ActivityPhaseManager <<活動階段管理>> {
+  +openAnswering(session: TeacherSession): PhaseChangeResult
+  +endAnswering(session: TeacherSession): PhaseChangeResult
+  +publishResult(session: TeacherSession): PhaseChangeResult
+  +currentPhase(): ActivityPhase
+}
+
+class PhaseChangeResult <<轉換結果>> {
+  +accepted: bool
+  +phase: ActivityPhase
+  +reason: String
+}
+
+class PhaseChangeNotice <<階段變更通知>> {
+  +phase: ActivityPhase
+  +changedAt: DateTime
+}
+
+class PhaseBroadcaster <<階段廣播器>> {
+  +broadcast(notice: PhaseChangeNotice): void
+}
+
+class TeacherAccount <<老師帳號（僅供示範）>> {
+  +account: String = "T001"
+  -password: String
+  +verify(account: String, password: String): bool
+}
+
+class TeacherAuthService <<老師驗證服務>> {
+  +login(account: String, password: String): TeacherSession
+}
+
+abstract class ClientSession <<連線>> {
+  +sessionId: String
+  +connectedAt: DateTime
+  +notify(notice: PhaseChangeNotice): void
+}
+
+class TeacherSession <<老師連線>>
+class StudentMember <<學生成員>> {
+  +joinedAt: DateTime
+}
+
+class SessionRegistry <<連線註冊表>> {
+  +register(session: ClientSession): void
+  +remove(sessionId: String): void
+  +isTeacher(sessionId: String): bool
+  +allSessions(): List<ClientSession>
+  +memberCount(group: Group): int
+}
+
+class Group <<組別>> {
+  +code: String
+  +matches(input: String): bool
+}
+
+class GroupRegistry <<組別管理>> {
+  +join(code: String): StudentMember
+  +listWithMemberCounts(): Map<Group, int>
+  +addGroup(code: String): void
+  +removeGroup(code: String): void
+  +renameGroup(oldCode: String, newCode: String): void
+}
+
+note right of GroupRegistry
+  初始：Group1 ~ Group10
+  比對：去除前後空白、不分大小寫
+  修改清單：僅限「準備中」且該組無成員
+end note
+
+note bottom of ActivityPhase
+  合法轉換：
+  準備中 → 搶答中（開啟搶答，需題目數 > 0）
+  搶答中 → 已結束（結束搶答）
+  已結束 → 結果已公布（子功能 4 觸發）
+end note
+
+ClientSession <|-- TeacherSession
+ClientSession <|-- StudentMember
+
+Activity "1" *-- "1" ActivityPhase
+ActivityPhaseManager --> Activity
+ActivityPhaseManager ..> QuestionCountProvider : 開啟前檢查
+ActivityPhaseManager ..> SessionRegistry : 驗證老師身分
+ActivityPhaseManager --> PhaseBroadcaster
+ActivityPhaseManager ..> PhaseChangeResult : 回傳
+PhaseBroadcaster ..> PhaseChangeNotice : 建立
+PhaseBroadcaster --> SessionRegistry : 取得全部連線
+
+TeacherAuthService --> TeacherAccount
+TeacherAuthService --> SessionRegistry : 登記老師連線
+TeacherAuthService ..> TeacherSession : 建立
+
+GroupRegistry "1" o-- "*" Group
+GroupRegistry --> SessionRegistry : 登記成員
+GroupRegistry ..> StudentMember : 建立
+StudentMember "*" --> "1" Group : 屬於
+
+SessionRegistry "1" o-- "*" ClientSession
+@enduml
