@@ -13,5 +13,5 @@ async def join(body: JoinRequest, state: AppState = Depends(get_state)):
         session_token=member.session_id,
         role="student",
         group=member.group_code,
-        phase=state.activity.phase.name,
+        phase=state.phase_manager.current_phase().name,
     )

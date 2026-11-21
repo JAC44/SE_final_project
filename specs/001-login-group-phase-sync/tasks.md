@@ -200,14 +200,14 @@ US3 老師切換階段並即時同步（P1）、US4 老師檢視與管理組別�
 
 **Purpose**: 跨 Story 的驗證、文件與原則檢核
 
-- [ ] T067 [P] 撰寫 `frontend/src/test/noBrowserStorage.test.tsx`（不使用 Cookie 與 localStorage 驗證）：以 spy 監看 `Storage.prototype.setItem`／`getItem`、`document.cookie` 的 setter／getter、`indexedDB.open`，依序跑完老師登入、學生加入、階段更新、被踢回流程，斷言呼叫次數皆為 0；並以靜態掃描讀取 `frontend/src/**/*.{ts,tsx}`（排除 `*.test.*` 與 `src/test/`），若出現 `localStorage`、`sessionStorage`、`document.cookie`、`indexedDB` 即測試失敗
-- [ ] T068 [P] 撰寫 `backend/tests/api/test_no_cookies.py`：對所有端點（登入、加入、取得階段、開啟／結束搶答、組別 CRUD）的成功與失敗回應斷言沒有 `Set-Cookie` 標頭；只帶 `Cookie` 標頭而沒有 Bearer token 的請求一律 401 `UNAUTHENTICATED`
-- [ ] T069 [P] 撰寫根目錄 `README.md`：專案簡介、前後端啟動指令（同 [quickstart.md](./quickstart.md) §2）、測試指令、示範帳密 `T001`/`T001` 並註明「僅供本機示範使用」、`VIBE_DEV_QUESTION_COUNT` 的用途與「子功能 2 完成後移除」
-- [ ] T070 執行全部自動測試：`backend/` 下 `uv run pytest`、`frontend/` 下 `npm test`，全部通過；修正失敗項目
-- [ ] T071 機敏資料檢查（原則 VI）：確認 repo 內沒有 `.env`、金鑰、`plantuml.jar`；除 `backend/app/config.py` 的示範帳密外沒有任何密碼或 token 字面值；結果記錄於 `specs/001-login-group-phase-sync/manual-verification.md`
+- [X] T067 [P] 撰寫 `frontend/src/test/noBrowserStorage.test.tsx`（不使用 Cookie 與 localStorage 驗證）：以 spy 監看 `Storage.prototype.setItem`／`getItem`、`document.cookie` 的 setter／getter、`indexedDB.open`，依序跑完老師登入、學生加入、階段更新、被踢回流程，斷言呼叫次數皆為 0；並以靜態掃描讀取 `frontend/src/**/*.{ts,tsx}`（排除 `*.test.*` 與 `src/test/`），若出現 `localStorage`、`sessionStorage`、`document.cookie`、`indexedDB` 即測試失敗
+- [X] T068 [P] 撰寫 `backend/tests/api/test_no_cookies.py`：對所有端點（登入、加入、取得階段、開啟／結束搶答、組別 CRUD）的成功與失敗回應斷言沒有 `Set-Cookie` 標頭；只帶 `Cookie` 標頭而沒有 Bearer token 的請求一律 401 `UNAUTHENTICATED`
+- [X] T069 [P] 撰寫根目錄 `README.md`：專案簡介、前後端啟動指令（同 [quickstart.md](./quickstart.md) §2）、測試指令、示範帳密 `T001`/`T001` 並註明「僅供本機示範使用」、`VIBE_DEV_QUESTION_COUNT` 的用途與「子功能 2 完成後移除」
+- [X] T070 執行全部自動測試：`backend/` 下 `uv run pytest`、`frontend/` 下 `npm test`，全部通過；修正失敗項目
+- [X] T071 機敏資料檢查（原則 VI）：確認 repo 內沒有 `.env`、金鑰、`plantuml.jar`；除 `backend/app/config.py` 的示範帳密外沒有任何密碼或 token 字面值；結果記錄於 `specs/001-login-group-phase-sync/manual-verification.md`
 - [ ] T072 人工驗證——跨分頁登入、加入與階段同步：依 [quickstart.md](./quickstart.md) §4 的 A（含 A12 以開發者工具確認 Cookie 與 Local/Session Storage 皆無本系統資料）、B、D、E 與 §5 逐步操作，將每一步的通過／失敗與備註、執行者、日期記錄於 `specs/001-login-group-phase-sync/manual-verification.md`。**計時與執行者**：由一位不熟悉系統的同學執行並記錄其姓名或代號；以碼錶記錄 A3 老師從開啟頁面到進入控制台的秒數（須 ≤ 30 秒，SC-001）、A4 學生從開啟頁面到看到組別與階段的秒數（須 ≤ 15 秒，SC-002），以及本任務與 T073 合計的總耗時（須 ≤ 10 分鐘，SC-008）
 - [ ] T073 人工驗證——組別管理與被踢回：依 [quickstart.md](./quickstart.md) §4 的 C1–C7 操作（改名與移除有成員的組別、確認提示文字、其他組別不受影響、舊代碼不可加入、新代碼可加入、舊 token 呼叫 API 得 401），記錄於 `specs/001-login-group-phase-sync/manual-verification.md`。**計時與執行者**：與 T072 同一位執行者並記錄姓名或代號、日期；以碼錶記錄 C3、C5 從老師確認操作到學生分頁顯示提示的秒數（須 ≤ 2 秒，SC-009），並記錄本任務耗時（計入 SC-008 的 10 分鐘總時限）
-- [ ] T074 圖表與程式碼一致性驗證（constitution 原則 VIII）：依 [quickstart.md](./quickstart.md) §6 逐項比對——`diagrams/sf1-class.puml` 每個類別、屬性與方法都有對應的程式（含 `AppState.activityLock`、`GroupRegistry → AppState`、`notifyKicked`、`removeGroupMembers`、`KickNotice`／`KickReason`）；`diagrams/sf1-sequence.puml` 六段流程的呼叫順序與實作一致（特別是第 2 段由 `GroupRegistry.join()` 呼叫 `broadcastGroupCounts()`、第 3–4 段老師身分只在 API 層 `require_teacher` 檢查且 `ActivityPhaseManager` 在鎖內先檢查階段再檢查題目數、第 6 段「GroupRegistry 取得 activityLock → currentPhase() 檢查 → 踢回」，且 router 不檢查階段）；`diagrams/system-component.puml` 子功能 1 組件與相依方向一致。結果記錄於 `specs/001-login-group-phase-sync/diagram-consistency.md`；任何不一致須修正程式，或更新 `.puml` 後執行 `java -jar plantuml.jar "./diagrams/*.puml"` 重新產生 PNG
+- [X] T074 圖表與程式碼一致性驗證（constitution 原則 VIII）：依 [quickstart.md](./quickstart.md) §6 逐項比對——`diagrams/sf1-class.puml` 每個類別、屬性與方法都有對應的程式（含 `AppState.activityLock`、`GroupRegistry → AppState`、`notifyKicked`、`removeGroupMembers`、`KickNotice`／`KickReason`）；`diagrams/sf1-sequence.puml` 六段流程的呼叫順序與實作一致（特別是第 2 段由 `GroupRegistry.join()` 呼叫 `broadcastGroupCounts()`、第 3–4 段老師身分只在 API 層 `require_teacher` 檢查且 `ActivityPhaseManager` 在鎖內先檢查階段再檢查題目數、第 6 段「GroupRegistry 取得 activityLock → currentPhase() 檢查 → 踢回」，且 router 不檢查階段）；`diagrams/system-component.puml` 子功能 1 組件與相依方向一致。結果記錄於 `specs/001-login-group-phase-sync/diagram-consistency.md`；任何不一致須修正程式，或更新 `.puml` 後執行 `java -jar plantuml.jar "./diagrams/*.puml"` 重新產生 PNG
 
 ---
 

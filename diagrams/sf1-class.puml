@@ -19,7 +19,7 @@ class PhaseTransition <<階段轉換表項目>> {
   +action: String
   +source: ActivityPhase
   +target: ActivityPhase
-  +guards: List<Guard>
+  +guards: List<String>  ' guard 名稱，例如 has_questions
 }
 
 enum SessionStatus <<連線狀態>> {
@@ -31,7 +31,7 @@ enum SessionStatus <<連線狀態>> {
 class Activity <<活動>> {
   +phase: ActivityPhase = PREPARING
   +phaseChangedAt: DateTime
-  +transitionTo(next: ActivityPhase): void
+  +transitionTo(next: ActivityPhase): PhaseChangeNotice
 }
 
 interface QuestionCountProvider <<子功能 2 提供>> {
@@ -94,6 +94,7 @@ class AppState <<活動狀態儲存>> {
   +groupRegistry: GroupRegistry
   +broadcaster: PhaseBroadcaster
   +phaseManager: ActivityPhaseManager
+  +teacherAuth: TeacherAuthService
   +questionCountProvider: QuestionCountProvider
   +activityLock: asyncio.Lock
 }
@@ -102,6 +103,11 @@ note bottom of AppState
   共用鎖：階段切換（含開啟搶答）與
   組別新增／移除／改名互斥，
   改名進行中不會同時開啟搶答
+  --
+  PhaseBroadcaster、GroupRegistry、
+  ActivityPhaseManager、TeacherAuthService
+  建構時都持有 AppState，
+  經由它取得其他協作者（下方關聯為邏輯相依）
 end note
 
 class TeacherAccount <<老師帳號（僅供示範）>> {
@@ -135,6 +141,10 @@ class StudentMember <<學生成員>> {
 }
 
 class SessionRegistry <<連線註冊表>> {
+  +clock: () -> DateTime  ' 可注入，便於測試
+  +newSessionId(): String
+  +createTeacher(): TeacherSession
+  +createStudent(groupCode: String): StudentMember
   +register(session: ClientSession): void
   +remove(sessionId: String): void
   +get(sessionId: String): ClientSession
@@ -203,6 +213,8 @@ GroupRegistry --> AppState : 取得共用鎖
 GroupRegistry ..> ActivityPhaseManager : currentPhase()\n檢查是否為「準備中」
 ActivityPhaseManager ..> QuestionCountProvider : 開啟前檢查
 ActivityPhaseManager --> PhaseBroadcaster
+PhaseBroadcaster --> AppState : 經由它取得\nSessionRegistry／GroupRegistry
+TeacherAuthService --> AppState : 經由它取得 SessionRegistry
 ActivityPhaseManager ..> PhaseChangeResult : 回傳
 PhaseBroadcaster ..> PhaseChangeNotice : 建立
 PhaseBroadcaster --> SessionRegistry : 取得已連線／老師連線
@@ -214,14 +226,15 @@ AppState *-- SessionRegistry
 AppState *-- GroupRegistry
 AppState *-- PhaseBroadcaster
 AppState *-- ActivityPhaseManager
+AppState *-- TeacherAuthService
 AppState o-- QuestionCountProvider
 
 TeacherAuthService --> TeacherAccount
-TeacherAuthService --> SessionRegistry : 登記老師連線
+TeacherAuthService --> SessionRegistry : createTeacher() 建立並登記
 TeacherAuthService ..> TeacherSession : 建立
 
 GroupRegistry "1" o-- "*" Group
-GroupRegistry --> SessionRegistry : 登記成員／移除該組成員
+GroupRegistry --> SessionRegistry : createStudent() 建立並登記成員／\nremoveGroupMembers()
 GroupRegistry --> PhaseBroadcaster : 通知被踢回成員
 PhaseBroadcaster ..> KickNotice : 建立
 KickNotice --> KickReason

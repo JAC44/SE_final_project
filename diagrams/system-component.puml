@@ -20,6 +20,7 @@ node "瀏覽器（本機多分頁）" {
     [組別加入畫面] as SJoin
     [學生活動畫面\n(階段顯示 / 作答 / 結果)] as SActivity
   }
+  [身分與狀態提供者\nSessionProvider（僅存記憶體）] as SessionProv
   [階段同步用戶端] as SyncClient
 }
 
@@ -64,8 +65,11 @@ Student --> StudentUI
 TeacherUI --> HttpApi
 StudentUI --> HttpApi
 SyncClient --> RtChannel
-TConsole ..> SyncClient : 訂閱階段
-SActivity ..> SyncClient : 訂閱階段
+TLogin ..> SessionProv : 建立老師身分
+SJoin ..> SessionProv : 建立學生身分
+SessionProv --> SyncClient : 持有（全頁唯一一個）
+TConsole ..> SessionProv : 訂閱階段
+SActivity ..> SessionProv : 訂閱階段
 
 HttpApi --> Auth
 HttpApi --> Groups
@@ -76,14 +80,18 @@ HttpApi --> Judge
 HttpApi --> Csv
 HttpApi --> Writer
 RtChannel --> Sessions
+RtChannel --> Groups : 老師快照的組別人數
+RtChannel --> Phase : 快照的目前階段
 
 Auth --> Sessions
 Groups --> Sessions
 Groups --> Broadcaster : 踢回被移除／改名組別的成員
+Groups ..> Phase : 檢查「準備中」（鎖內）
 Phase --> Broadcaster
 Broadcaster --> Sessions
+Broadcaster ..> Groups : 取得各組成員數
 Broadcaster --> RtChannel : 推送階段變更
-Phase ..> QBank : 查詢題目數（開啟條件）
+Phase ..> QBank : 查詢題目數（開啟條件；\n子功能 2 完成前由 QuestionCountProvider 替身提供）
 
 NotesReader --> Sheet : 讀取
 NotesReader --> Detector

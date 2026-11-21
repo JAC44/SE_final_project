@@ -23,7 +23,10 @@ def get_current_session(
     return session
 
 
-def require_teacher(session: ClientSession = Depends(get_current_session)) -> TeacherSession:
-    if not isinstance(session, TeacherSession):
+def require_teacher(
+    session: ClientSession = Depends(get_current_session), state: AppState = Depends(get_state)
+) -> TeacherSession:
+    """老師身分的唯一檢查點（時序圖：API → SessionRegistry.isTeacher）。"""
+    if not state.session_registry.is_teacher(session.session_id):
         raise AppError.of("FORBIDDEN")
-    return session
+    return session  # type: ignore[return-value]

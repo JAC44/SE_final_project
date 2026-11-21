@@ -12,6 +12,6 @@ async def teacher_login(body: TeacherLoginRequest, state: AppState = Depends(get
     return TeacherLoginResponse(
         session_token=session.session_id,
         role="teacher",
-        phase=state.activity.phase.name,
+        phase=state.phase_manager.current_phase().name,
         groups=[to_group_summary_out(g) for g in state.group_registry.list_with_member_counts()],
     )

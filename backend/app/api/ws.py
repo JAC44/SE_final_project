@@ -22,7 +22,7 @@ async def _close(ws: WebSocket, code: int) -> None:
 
 
 def _snapshot(state, session) -> dict:
-    phase = state.activity.phase.name
+    phase = state.phase_manager.current_phase().name
     if isinstance(session, TeacherSession):
         groups = [
             to_group_summary_out(g).model_dump(by_alias=True)
