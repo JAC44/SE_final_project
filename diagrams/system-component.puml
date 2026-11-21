@@ -79,6 +79,7 @@ RtChannel --> Sessions
 
 Auth --> Sessions
 Groups --> Sessions
+Groups --> Broadcaster : 踢回被移除／改名組別的成員
 Phase --> Broadcaster
 Broadcaster --> Sessions
 Broadcaster --> RtChannel : 推送階段變更

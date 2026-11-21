@@ -3,7 +3,7 @@
 skinparam defaultFontName "Microsoft JhengHei"
 skinparam shadowing false
 skinparam sequenceMessageAlign left
-title 子功能 1 — 時序圖（登入、組別加入、階段同步）
+title 子功能 1 — 時序圖（登入、組別加入、階段同步、組別移除／改名）
 
 actor "老師" as T
 participant "老師前端" as TUI
@@ -120,4 +120,47 @@ SUI -> API : 連線中斷
 API -> Sessions : remove(sessionId)
 API -> BC : 通知老師成員數變更
 BC -> TUI : 更新各組成員數
+
+== 6. 老師新增／移除／改名組別（移除或改名 → 該組學生被踢回加入畫面） ==
+T -> TUI : 新增 / 移除 / 改名組別（例如 Group1 → TeamC）
+TUI -> API : 組別變更要求(sessionId, code[, newCode])
+API -> Sessions : isTeacher(sessionId)
+alt 非老師身分
+  API --> TUI : 錯誤（無權限）
+else 老師身分（API 層不檢查階段）
+  API -> Groups : addGroup(code) / removeGroup(code) / renameGroup(code, newCode)
+  Groups -> Groups : 取得 AppState.activityLock\n（與階段切換、開啟搶答互斥）
+  Groups -> Phase : currentPhase()
+  Phase --> Groups : 目前階段
+  alt 目前不是「準備中」
+    Groups --> API : PHASE_LOCKED
+    API --> TUI : 錯誤「只有在『準備中』才能修改組別代碼」
+  else 準備中：新增（addGroup）
+    Groups -> Groups : 驗證新代碼（非空白、不重複）並加入清單
+    Groups -> BC : broadcastGroupCounts()
+    BC -> TUI : 更新組別清單與各組成員數
+    Groups --> API : 成功
+    API --> TUI : 成功 + 更新後清單
+  else 準備中：移除或改名（removeGroup / renameGroup）
+    Groups -> Groups : 驗證組別存在；改名時驗證新代碼（非空白、不重複）
+    Groups -> Sessions : removeGroupMembers(code)
+    Sessions --> Groups : 該組成員清單（身分立即失效）
+    Groups -> BC : notifyKicked(成員, KickNotice)
+    par 只送給該組成員（2 秒內）
+      BC -> SUI : kicked（GROUP_REMOVED / GROUP_RENAMED, newCode）
+      BC -> SUI : 關閉連線（4410）
+      SUI -> SUI : 清除記憶體中的身分
+      SUI --> S : 回到加入畫面並顯示提示\n「該組別已被移除」或\n「組別代碼已變更為 TeamC，請以新代碼重新加入」
+    else
+      Groups -> BC : broadcastGroupCounts()
+      BC -> TUI : 更新組別清單與各組成員數
+    end
+    Groups --> API : 被踢回的成員
+    API --> TUI : 成功 + 更新後清單 + 被踢回人數
+    note over SUI : 其他組別的學生不會收到任何通知
+  end
+  Groups -> Groups : 釋放 activityLock
+end
+S -> SUI : 以新代碼 TeamC 重新加入
+note over S, SUI : 流程同第 2 段；以舊代碼加入會得到「組別代碼不存在」
 @enduml

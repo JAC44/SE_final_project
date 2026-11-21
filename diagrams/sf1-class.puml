@@ -15,6 +15,19 @@ enum ActivityPhase <<活動階段>> {
   +canTransitionTo(next: ActivityPhase): bool
 }
 
+class PhaseTransition <<階段轉換表項目>> {
+  +action: String
+  +source: ActivityPhase
+  +target: ActivityPhase
+  +guards: List<Guard>
+}
+
+enum SessionStatus <<連線狀態>> {
+  PENDING
+  CONNECTED
+  DISCONNECTED
+}
+
 class Activity <<活動>> {
   -phase: ActivityPhase = PREPARING
   +getPhase(): ActivityPhase
@@ -45,7 +58,43 @@ class PhaseChangeNotice <<階段變更通知>> {
 
 class PhaseBroadcaster <<階段廣播器>> {
   +broadcast(notice: PhaseChangeNotice): void
+  +broadcastGroupCounts(): void
+  +notifyKicked(members: List<StudentMember>, notice: KickNotice): void
 }
+
+class KickNotice <<踢回通知>> {
+  +reason: KickReason
+  +newCode: String [0..1]
+  +message: String
+}
+
+enum KickReason <<踢回原因>> {
+  GROUP_REMOVED : 該組別已被移除
+  GROUP_RENAMED : 組別代碼已變更
+}
+
+note right of PhaseBroadcaster
+  broadcast：送給所有 CONNECTED 連線
+  broadcastGroupCounts：只送給老師連線
+  notifyKicked：只送給被踢回的該組成員，
+  送出後關閉其連線
+end note
+
+note right of ActivityPhaseManager
+  轉換在 AppState.activityLock 內完成：
+  檢查階段 → 檢查 guard → 轉換 → 廣播
+  同時的操作只會轉換一次
+end note
+
+class AppState <<活動狀態儲存>> {
+  +activityLock: asyncio.Lock
+}
+
+note bottom of AppState
+  共用鎖：階段切換（含開啟搶答）與
+  組別新增／移除／改名互斥，
+  改名進行中不會同時開啟搶答
+end note
 
 class TeacherAccount <<老師帳號（僅供示範）>> {
   +account: String = "T001"
@@ -59,9 +108,16 @@ class TeacherAuthService <<老師驗證服務>> {
 
 abstract class ClientSession <<連線>> {
   +sessionId: String
+  +role: String
+  +status: SessionStatus
   +connectedAt: DateTime
   +notify(notice: PhaseChangeNotice): void
 }
+
+note left of ClientSession
+  sessionId 即隨機 token，
+  只存在分頁記憶體中（不用 Cookie）
+end note
 
 class TeacherSession <<老師連線>>
 class StudentMember <<學生成員>> {
@@ -71,9 +127,14 @@ class StudentMember <<學生成員>> {
 class SessionRegistry <<連線註冊表>> {
   +register(session: ClientSession): void
   +remove(sessionId: String): void
+  +get(sessionId: String): ClientSession
   +isTeacher(sessionId: String): bool
+  +attachWebSocket(sessionId: String): void
+  +markDisconnected(sessionId: String): void
+  +sweepExpired(): void
   +allSessions(): List<ClientSession>
   +memberCount(group: Group): int
+  +removeGroupMembers(code: String): List<StudentMember>
 }
 
 class Group <<組別>> {
@@ -85,14 +146,17 @@ class GroupRegistry <<組別管理>> {
   +join(code: String): StudentMember
   +listWithMemberCounts(): Map<Group, int>
   +addGroup(code: String): void
-  +removeGroup(code: String): void
-  +renameGroup(oldCode: String, newCode: String): void
+  +removeGroup(code: String): List<StudentMember>
+  +renameGroup(oldCode: String, newCode: String): List<StudentMember>
 }
 
 note right of GroupRegistry
   初始：Group1 ~ Group10
   比對：去除前後空白、不分大小寫
-  修改清單：僅限「準備中」且該組無成員
+  修改清單：在共用鎖內由本類別檢查
+  是否為「準備中」，否則 PHASE_LOCKED
+  移除／改名：回傳被踢回的該組成員，
+  其身分立即失效（可有成員）
 end note
 
 note bottom of ActivityPhase
@@ -100,13 +164,19 @@ note bottom of ActivityPhase
   準備中 → 搶答中（開啟搶答，需題目數 > 0）
   搶答中 → 已結束（結束搶答）
   已結束 → 結果已公布（子功能 4 觸發）
+  結果已公布為終止階段（無出邊，不提供重新開始）
 end note
 
 ClientSession <|-- TeacherSession
 ClientSession <|-- StudentMember
 
 Activity "1" *-- "1" ActivityPhase
+ActivityPhase "1" o-- "*" PhaseTransition : 轉換表
+ClientSession --> SessionStatus
 ActivityPhaseManager --> Activity
+ActivityPhaseManager --> AppState : 取得共用鎖
+GroupRegistry --> AppState : 取得共用鎖
+GroupRegistry ..> ActivityPhaseManager : currentPhase()\n檢查是否為「準備中」
 ActivityPhaseManager ..> QuestionCountProvider : 開啟前檢查
 ActivityPhaseManager ..> SessionRegistry : 驗證老師身分
 ActivityPhaseManager --> PhaseBroadcaster
@@ -119,7 +189,10 @@ TeacherAuthService --> SessionRegistry : 登記老師連線
 TeacherAuthService ..> TeacherSession : 建立
 
 GroupRegistry "1" o-- "*" Group
-GroupRegistry --> SessionRegistry : 登記成員
+GroupRegistry --> SessionRegistry : 登記成員／移除該組成員
+GroupRegistry --> PhaseBroadcaster : 通知被踢回成員
+PhaseBroadcaster ..> KickNotice : 建立
+KickNotice --> KickReason
 GroupRegistry ..> StudentMember : 建立
 StudentMember "*" --> "1" Group : 屬於
 
