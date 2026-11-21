@@ -1,0 +1,25 @@
+# 金鑰與機敏資料（作業規定不可洩漏）
+.env
+.env.*
+credentials.json
+token.json
+service-account*.json
+*.pem
+*.key
+
+# 個人設定
+.claude/settings.local.json
+
+# 系統檔案
+.DS_Store
+Thumbs.db
+
+# 相依套件與建置產物（技術棧確定後再補充）
+node_modules/
+__pycache__/
+.venv/
+dist/
+build/
+
+# PlantUML 工具（jar 檔不進 repo；diagrams/ 內的 .puml 與 .png 要保留）
+plantuml.jar
