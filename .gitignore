@@ -23,3 +23,7 @@ build/
 
 # PlantUML 工具（jar 檔不進 repo；diagrams/ 內的 .puml 與 .png 要保留）
 plantuml.jar
+# 測試與建置暫存
+.pytest_cache/
+frontend/coverage/
+*.tsbuildinfo

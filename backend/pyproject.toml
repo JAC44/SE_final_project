@@ -1,0 +1,23 @@
+[project]
+name = "vibe-quiz-backend"
+version = "0.1.0"
+description = "Vibe Coding 課堂搶答系統後端"
+requires-python = ">=3.12"
+dependencies = [
+    "fastapi",
+    "uvicorn[standard]",
+]
+
+[dependency-groups]
+dev = [
+    "pytest",
+    "httpx",
+    "anyio",
+]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+anyio_mode = "auto"
+
+[tool.setuptools]
+packages = ["app"]

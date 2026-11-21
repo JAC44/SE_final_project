@@ -1,0 +1,245 @@
+@startuml sf1-class
+' 子功能 1 類別圖：登入、組別加入與活動階段同步
+skinparam defaultFontName "Microsoft JhengHei"
+skinparam shadowing false
+skinparam classAttributeIconSize 0
+hide empty members
+title 子功能 1 — 類別圖（身分、組別、成員、活動階段）
+
+enum ActivityPhase <<活動階段>> {
+  PREPARING : 準備中
+  ANSWERING : 搶答中
+  ENDED : 已結束
+  RESULT_PUBLISHED : 結果已公布
+  --
+  +canTransitionTo(next: ActivityPhase): bool
+}
+
+class PhaseTransition <<階段轉換表項目>> {
+  +action: String
+  +source: ActivityPhase
+  +target: ActivityPhase
+  +guards: List<String>  ' guard 名稱，例如 has_questions
+}
+
+enum SessionStatus <<連線狀態>> {
+  PENDING
+  CONNECTED
+  DISCONNECTED
+}
+
+class Activity <<活動>> {
+  +phase: ActivityPhase = PREPARING
+  +phaseChangedAt: DateTime
+  +transitionTo(next: ActivityPhase): PhaseChangeNotice
+}
+
+interface QuestionCountProvider <<子功能 2 提供>> {
+  +getQuestionCount(): int
+}
+
+class ActivityPhaseManager <<活動階段管理>> {
+  +openAnswering(): PhaseChangeResult
+  +endAnswering(): PhaseChangeResult
+  +publishResult(): PhaseChangeResult
+  +currentPhase(): ActivityPhase
+}
+
+class PhaseChangeResult <<轉換結果>> {
+  +accepted: bool
+  +phase: ActivityPhase
+  +reason: String
+}
+
+class PhaseChangeNotice <<階段變更通知>> {
+  +phase: ActivityPhase
+  +changedAt: DateTime
+}
+
+class PhaseBroadcaster <<階段廣播器>> {
+  +broadcast(notice: PhaseChangeNotice): void
+  +broadcastGroupCounts(): void
+  +notifyKicked(members: List<StudentMember>, notice: KickNotice): void
+}
+
+class KickNotice <<踢回通知>> {
+  +reason: KickReason
+  +newCode: String [0..1]
+  +message: String
+}
+
+enum KickReason <<踢回原因>> {
+  GROUP_REMOVED : 該組別已被移除
+  GROUP_RENAMED : 組別代碼已變更
+}
+
+note right of PhaseBroadcaster
+  broadcast：送給所有 CONNECTED 連線
+  broadcastGroupCounts：只送給老師連線
+  notifyKicked：只送給被踢回的該組成員，
+  送出後關閉其連線
+end note
+
+note right of ActivityPhaseManager
+  轉換在 AppState.activityLock 內完成：
+  檢查階段 → 檢查 guard → 轉換 → 廣播
+  同時的操作只會轉換一次
+  老師身分由 API 層 require_teacher 檢查，
+  本類別不檢查身分
+end note
+
+class AppState <<活動狀態儲存>> {
+  +activity: Activity
+  +sessionRegistry: SessionRegistry
+  +groupRegistry: GroupRegistry
+  +broadcaster: PhaseBroadcaster
+  +phaseManager: ActivityPhaseManager
+  +teacherAuth: TeacherAuthService
+  +questionCountProvider: QuestionCountProvider
+  +activityLock: asyncio.Lock
+}
+
+note bottom of AppState
+  共用鎖：階段切換（含開啟搶答）與
+  組別新增／移除／改名互斥，
+  改名進行中不會同時開啟搶答
+  --
+  PhaseBroadcaster、GroupRegistry、
+  ActivityPhaseManager、TeacherAuthService
+  建構時都持有 AppState，
+  經由它取得其他協作者（下方關聯為邏輯相依）
+end note
+
+class TeacherAccount <<老師帳號（僅供示範）>> {
+  +account: String = "T001"
+  -password: String
+  +verify(account: String, password: String): bool
+}
+
+class TeacherAuthService <<老師驗證服務>> {
+  +login(account: String, password: String): TeacherSession
+}
+
+abstract class ClientSession <<連線>> {
+  +sessionId: String
+  +role: String
+  +status: SessionStatus
+  +connectedAt: DateTime
+  +statusChangedAt: DateTime
+  +websocket: WebSocket [0..1]
+}
+
+note left of ClientSession
+  sessionId 即隨機 token，
+  只存在分頁記憶體中（不用 Cookie）
+end note
+
+class TeacherSession <<老師連線>>
+class StudentMember <<學生成員>> {
+  +groupCode: String
+  +joinedAt: DateTime
+}
+
+class SessionRegistry <<連線註冊表>> {
+  +clock: () -> DateTime  ' 可注入，便於測試
+  +newSessionId(): String
+  +createTeacher(): TeacherSession
+  +createStudent(groupCode: String): StudentMember
+  +register(session: ClientSession): void
+  +remove(sessionId: String): void
+  +get(sessionId: String): ClientSession
+  +isTeacher(sessionId: String): bool
+  +attachWebSocket(sessionId: String): void
+  +markDisconnected(sessionId: String): void
+  +sweepExpired(now: DateTime): List<ClientSession>
+  +allSessions(): List<ClientSession>
+  +connectedSessions(): List<ClientSession>
+  +teacherSessions(): List<TeacherSession>
+  +memberCount(groupCode: String): int
+  +removeGroupMembers(code: String): List<StudentMember>
+}
+
+note right of SessionRegistry
+  memberCount：PENDING、CONNECTED、
+  DISCONNECTED 的成員都計入，
+  從註冊表移除後才扣除
+end note
+
+class Group <<組別>> {
+  +code: String
+  +matches(input: String): bool
+}
+
+class GroupSummary <<組別摘要（domain）>> {
+  +code: String
+  +memberCount: int
+}
+
+class GroupRegistry <<組別管理>> {
+  +join(code: String): StudentMember
+  +find(code: String): Group [0..1]
+  +listWithMemberCounts(): List<GroupSummary>
+  +addGroup(code: String): void
+  +removeGroup(code: String): List<StudentMember>
+  +renameGroup(oldCode: String, newCode: String): List<StudentMember>
+}
+
+note right of GroupRegistry
+  初始：Group1 ~ Group10
+  比對：去除前後空白、不分大小寫
+  修改清單：在共用鎖內由本類別檢查
+  是否為「準備中」，否則 PHASE_LOCKED
+  移除／改名：回傳被踢回的該組成員，
+  其身分立即失效（可有成員）
+end note
+
+note bottom of ActivityPhase
+  合法轉換：
+  準備中 → 搶答中（開啟搶答，需題目數 > 0）
+  搶答中 → 已結束（結束搶答）
+  已結束 → 結果已公布（子功能 4 觸發）
+  結果已公布為終止階段（無出邊，不提供重新開始）
+end note
+
+ClientSession <|-- TeacherSession
+ClientSession <|-- StudentMember
+
+Activity "1" *-- "1" ActivityPhase
+ActivityPhase "1" o-- "*" PhaseTransition : 轉換表
+ClientSession --> SessionStatus
+ActivityPhaseManager --> Activity
+ActivityPhaseManager --> AppState : 取得共用鎖
+GroupRegistry --> AppState : 取得共用鎖
+GroupRegistry ..> ActivityPhaseManager : currentPhase()\n檢查是否為「準備中」
+ActivityPhaseManager ..> QuestionCountProvider : 開啟前檢查
+ActivityPhaseManager --> PhaseBroadcaster
+PhaseBroadcaster --> AppState : 經由它取得\nSessionRegistry／GroupRegistry
+TeacherAuthService --> AppState : 經由它取得 SessionRegistry
+ActivityPhaseManager ..> PhaseChangeResult : 回傳
+PhaseBroadcaster ..> PhaseChangeNotice : 建立
+PhaseBroadcaster --> SessionRegistry : 取得已連線／老師連線
+PhaseBroadcaster ..> GroupRegistry : listWithMemberCounts()
+GroupRegistry ..> GroupSummary : 建立
+
+AppState *-- Activity
+AppState *-- SessionRegistry
+AppState *-- GroupRegistry
+AppState *-- PhaseBroadcaster
+AppState *-- ActivityPhaseManager
+AppState *-- TeacherAuthService
+AppState o-- QuestionCountProvider
+
+TeacherAuthService --> TeacherAccount
+TeacherAuthService --> SessionRegistry : createTeacher() 建立並登記
+TeacherAuthService ..> TeacherSession : 建立
+
+GroupRegistry "1" o-- "*" Group
+GroupRegistry --> SessionRegistry : createStudent() 建立並登記成員／\nremoveGroupMembers()
+GroupRegistry --> PhaseBroadcaster : 通知被踢回成員
+PhaseBroadcaster ..> KickNotice : 建立
+KickNotice --> KickReason
+GroupRegistry ..> StudentMember : 建立
+StudentMember "*" --> "1" Group : 屬於
+
+SessionRegistry "1" o-- "*" ClientSession
+@enduml

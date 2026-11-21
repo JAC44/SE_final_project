@@ -1,0 +1,118 @@
+@startuml system-component
+' 全系統組件圖：Vibe Coding 課堂搶答系統（涵蓋子功能 1–5，後續子功能沿用並擴充）
+skinparam defaultFontName "Microsoft JhengHei"
+skinparam componentStyle uml2
+skinparam shadowing false
+title Vibe Coding 課堂搶答系統 — 組件圖（全系統）
+
+actor "老師" as Teacher
+actor "學生（組別成員）" as Student
+
+node "瀏覽器（本機多分頁）" {
+  package "老師前端" as TeacherUI {
+    [登入畫面] as TLogin
+    [老師控制台\n(階段控制 / 組別管理)] as TConsole
+    [題目匯入畫面 (SF2)] as TImport
+    [作答狀況與結果確認畫面 (SF3/SF4)] as TResult
+    [匯出畫面 (SF5)] as TExport
+  }
+  package "學生前端" as StudentUI {
+    [組別加入畫面] as SJoin
+    [學生活動畫面\n(階段顯示 / 作答 / 結果)] as SActivity
+  }
+  [身分與狀態提供者\nSessionProvider（僅存記憶體）] as SessionProv
+  [階段同步用戶端] as SyncClient
+}
+
+node "本機伺服器" {
+  package "API 介面層" as Api {
+    interface "HTTP API" as HttpApi
+    interface "即時通知通道" as RtChannel
+  }
+  package "子功能 1：身分、組別與階段" as SF1 {
+    [老師驗證服務\nTeacherAuthService] as Auth
+    [連線註冊表\nSessionRegistry] as Sessions
+    [組別管理\nGroupRegistry] as Groups
+    [活動階段管理\nActivityPhaseManager] as Phase
+    [階段廣播器\nPhaseBroadcaster] as Broadcaster
+  }
+  package "子功能 2：Guided Notes 匯入" as SF2 {
+    [Guided Notes 讀取器] as NotesReader
+    [題號與填空位置動態辨識\nBlankDetector] as Detector
+    [題庫\nQuestionBank] as QBank
+  }
+  package "子功能 3：搶答流程" as SF3 {
+    [答案提交服務\n(伺服器端時間定序)] as Submit
+    [提交紀錄] as Submissions
+  }
+  package "子功能 4：結果確認" as SF4 {
+    [勝出判定服務\n(預設最早提交 / 改選 / 無人答對)] as Judge
+  }
+  package "子功能 5：匯出" as SF5 {
+    [CSV 匯出器] as Csv
+    [Guided Notes 回寫器] as Writer
+  }
+  [活動狀態儲存（執行期記憶體）] as Store
+}
+
+cloud "Google Sheets" {
+  [Guided Notes 試算表] as Sheet
+}
+
+Teacher --> TeacherUI
+Student --> StudentUI
+
+TeacherUI --> HttpApi
+StudentUI --> HttpApi
+SyncClient --> RtChannel
+TLogin ..> SessionProv : 建立老師身分
+SJoin ..> SessionProv : 建立學生身分
+SessionProv --> SyncClient : 持有（全頁唯一一個）
+TConsole ..> SessionProv : 訂閱階段
+SActivity ..> SessionProv : 訂閱階段
+
+HttpApi --> Auth
+HttpApi --> Groups
+HttpApi --> Phase
+HttpApi --> NotesReader
+HttpApi --> Submit
+HttpApi --> Judge
+HttpApi --> Csv
+HttpApi --> Writer
+RtChannel --> Sessions
+RtChannel --> Groups : 老師快照的組別人數
+RtChannel --> Phase : 快照的目前階段
+
+Auth --> Sessions
+Groups --> Sessions
+Groups --> Broadcaster : 踢回被移除／改名組別的成員
+Groups ..> Phase : 檢查「準備中」（鎖內）
+Phase --> Broadcaster
+Broadcaster --> Sessions
+Broadcaster ..> Groups : 取得各組成員數
+Broadcaster --> RtChannel : 推送階段變更
+Phase ..> QBank : 查詢題目數（開啟條件；\n子功能 2 完成前由 QuestionCountProvider 替身提供）
+
+NotesReader --> Sheet : 讀取
+NotesReader --> Detector
+Detector --> QBank
+Submit ..> Phase : 僅搶答中可提交
+Submit --> Submissions
+Judge --> Submissions
+Judge ..> Phase : 公布結果
+Csv --> Judge
+Writer --> Judge
+Writer --> Detector : 取得填空位置
+Writer --> Sheet : 寫回勝出答案
+
+Sessions --> Store
+Groups --> Store
+Phase --> Store
+QBank --> Store
+Submissions --> Store
+
+note bottom of SF1
+  本次範圍（子功能 1）
+  其餘套件為後續子功能預留
+end note
+@enduml
