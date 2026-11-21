@@ -29,8 +29,8 @@ enum SessionStatus <<連線狀態>> {
 }
 
 class Activity <<活動>> {
-  -phase: ActivityPhase = PREPARING
-  +getPhase(): ActivityPhase
+  +phase: ActivityPhase = PREPARING
+  +phaseChangedAt: DateTime
   +transitionTo(next: ActivityPhase): void
 }
 
@@ -39,9 +39,9 @@ interface QuestionCountProvider <<子功能 2 提供>> {
 }
 
 class ActivityPhaseManager <<活動階段管理>> {
-  +openAnswering(session: TeacherSession): PhaseChangeResult
-  +endAnswering(session: TeacherSession): PhaseChangeResult
-  +publishResult(session: TeacherSession): PhaseChangeResult
+  +openAnswering(): PhaseChangeResult
+  +endAnswering(): PhaseChangeResult
+  +publishResult(): PhaseChangeResult
   +currentPhase(): ActivityPhase
 }
 
@@ -84,9 +84,17 @@ note right of ActivityPhaseManager
   轉換在 AppState.activityLock 內完成：
   檢查階段 → 檢查 guard → 轉換 → 廣播
   同時的操作只會轉換一次
+  老師身分由 API 層 require_teacher 檢查，
+  本類別不檢查身分
 end note
 
 class AppState <<活動狀態儲存>> {
+  +activity: Activity
+  +sessionRegistry: SessionRegistry
+  +groupRegistry: GroupRegistry
+  +broadcaster: PhaseBroadcaster
+  +phaseManager: ActivityPhaseManager
+  +questionCountProvider: QuestionCountProvider
   +activityLock: asyncio.Lock
 }
 
@@ -111,7 +119,8 @@ abstract class ClientSession <<連線>> {
   +role: String
   +status: SessionStatus
   +connectedAt: DateTime
-  +notify(notice: PhaseChangeNotice): void
+  +statusChangedAt: DateTime
+  +websocket: WebSocket [0..1]
 }
 
 note left of ClientSession
@@ -121,6 +130,7 @@ end note
 
 class TeacherSession <<老師連線>>
 class StudentMember <<學生成員>> {
+  +groupCode: String
   +joinedAt: DateTime
 }
 
@@ -131,20 +141,34 @@ class SessionRegistry <<連線註冊表>> {
   +isTeacher(sessionId: String): bool
   +attachWebSocket(sessionId: String): void
   +markDisconnected(sessionId: String): void
-  +sweepExpired(): void
+  +sweepExpired(now: DateTime): List<ClientSession>
   +allSessions(): List<ClientSession>
-  +memberCount(group: Group): int
+  +connectedSessions(): List<ClientSession>
+  +teacherSessions(): List<TeacherSession>
+  +memberCount(groupCode: String): int
   +removeGroupMembers(code: String): List<StudentMember>
 }
+
+note right of SessionRegistry
+  memberCount：PENDING、CONNECTED、
+  DISCONNECTED 的成員都計入，
+  從註冊表移除後才扣除
+end note
 
 class Group <<組別>> {
   +code: String
   +matches(input: String): bool
 }
 
+class GroupSummary <<組別摘要（domain）>> {
+  +code: String
+  +memberCount: int
+}
+
 class GroupRegistry <<組別管理>> {
   +join(code: String): StudentMember
-  +listWithMemberCounts(): Map<Group, int>
+  +find(code: String): Group [0..1]
+  +listWithMemberCounts(): List<GroupSummary>
   +addGroup(code: String): void
   +removeGroup(code: String): List<StudentMember>
   +renameGroup(oldCode: String, newCode: String): List<StudentMember>
@@ -178,11 +202,19 @@ ActivityPhaseManager --> AppState : 取得共用鎖
 GroupRegistry --> AppState : 取得共用鎖
 GroupRegistry ..> ActivityPhaseManager : currentPhase()\n檢查是否為「準備中」
 ActivityPhaseManager ..> QuestionCountProvider : 開啟前檢查
-ActivityPhaseManager ..> SessionRegistry : 驗證老師身分
 ActivityPhaseManager --> PhaseBroadcaster
 ActivityPhaseManager ..> PhaseChangeResult : 回傳
 PhaseBroadcaster ..> PhaseChangeNotice : 建立
-PhaseBroadcaster --> SessionRegistry : 取得全部連線
+PhaseBroadcaster --> SessionRegistry : 取得已連線／老師連線
+PhaseBroadcaster ..> GroupRegistry : listWithMemberCounts()
+GroupRegistry ..> GroupSummary : 建立
+
+AppState *-- Activity
+AppState *-- SessionRegistry
+AppState *-- GroupRegistry
+AppState *-- PhaseBroadcaster
+AppState *-- ActivityPhaseManager
+AppState o-- QuestionCountProvider
 
 TeacherAuthService --> TeacherAccount
 TeacherAuthService --> SessionRegistry : 登記老師連線

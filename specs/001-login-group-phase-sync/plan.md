@@ -102,6 +102,18 @@
 - 共用鎖與階段檢查責任（後續修正）：`sf1-class.puml` 新增 `AppState.activityLock`，`ActivityPhaseManager` 與 `GroupRegistry`
   皆依賴它；`sf1-sequence.puml` 第 6 段改為涵蓋新增／移除／改名，並由 `GroupRegistry` 在鎖內檢查「準備中」，
   不通過回 `PHASE_LOCKED`。API 層只檢查老師身分，不檢查階段。
+
+### 圖表調整（`/speckit-analyze` 修正）
+
+- **老師身分檢查**：統一由 API 層 `require_teacher`（`backend/app/deps.py`）負責。`sf1-sequence.puml` 第 3、4 段改為
+  API 先 `isTeacher`，非老師回 403，之後才呼叫 `ActivityPhaseManager`；`sf1-class.puml` 移除
+  `ActivityPhaseManager ..> SessionRegistry : 驗證老師身分`，`openAnswering`／`endAnswering`／`publishResult` 不再帶 session 參數。
+- **加入後的人數廣播**：統一由 `GroupRegistry.join()` 呼叫 `broadcastGroupCounts()`（時序圖第 2 段）。
+- **類別圖與任務對齊**：補上 `SessionRegistry.connectedSessions()`、`teacherSessions()`、`memberCount(groupCode)`、
+  `sweepExpired(now)`；`GroupRegistry.find()`；`AppState` 持有 `activity`、各 registry、`broadcaster`、`phaseManager`、
+  `questionCountProvider` 與 `activityLock`；新增 domain 型別 `GroupSummary`；移除未使用的 `ClientSession.notify()` 與
+  `Activity.getPhase()`（`Activity.phase` 改為公開屬性）。
+- 時序圖第 3 段改為先檢查階段、再檢查題目數，與轉換表「起始階段 → guard」的順序一致；總標題補上「新增」。
 - 已執行 `java -jar plantuml.jar "./diagrams/*.puml"` 重新產生全部 PNG。
 
 ## Project Structure
@@ -132,7 +144,7 @@ backend/
 │   ├── config.py                  # 示範帳密（僅供本機示範）、逾時秒數、VIBE_DEV_QUESTION_COUNT
 │   ├── errors.py                  # AppError 與錯誤代碼 → {"error": {code, message}}
 │   ├── state.py                   # AppState（活動狀態儲存＋共用 activity_lock）＋ FastAPI 依賴
-│   ├── deps.py                    # 取得目前 session、require_teacher
+│   ├── deps.py                    # 取得目前 session、require_teacher（老師身分只在 API 層檢查）
 │   ├── domain/                    # 純資料與規則，不相依 FastAPI
 │   │   ├── phase.py               # ActivityPhase、PhaseTransition 轉換表
 │   │   ├── activity.py            # Activity、PhaseChangeResult、PhaseChangeNotice

@@ -3,7 +3,7 @@
 skinparam defaultFontName "Microsoft JhengHei"
 skinparam shadowing false
 skinparam sequenceMessageAlign left
-title 子功能 1 — 時序圖（登入、組別加入、階段同步、組別移除／改名）
+title 子功能 1 — 時序圖（登入、組別加入、階段同步、組別新增／移除／改名）
 
 actor "老師" as T
 participant "老師前端" as TUI
@@ -45,14 +45,14 @@ else 有輸入
   Groups -> Groups : 去除空白、不分大小寫比對
   alt 代碼存在
     Groups -> Sessions : register(StudentMember)
+    Groups -> BC : broadcastGroupCounts()
+    BC -> TUI : 更新各組成員數（只送老師）
     Groups --> API : StudentMember(group)
     API -> Phase : currentPhase()
     Phase --> API : 目前階段
     API --> SUI : 加入成功 + 組別 + 目前階段
     SUI -> API : 建立即時通知通道(sessionId)
     SUI --> S : 顯示學生畫面（僅自己組別與階段）
-    API -> BC : 通知老師成員數變更
-    BC -> TUI : 更新各組成員數
   else 代碼不存在
     Groups --> API : 錯誤
     API --> SUI : 錯誤「組別代碼不存在」
@@ -63,24 +63,25 @@ end
 == 3. 老師開啟搶答並同步階段 ==
 T -> TUI : 按下「開啟搶答」
 TUI -> API : 階段切換要求(sessionId, 開啟搶答)
-API -> Phase : openAnswering(session)
-Phase -> Sessions : isTeacher(sessionId)
+API -> Sessions : isTeacher(sessionId)（require_teacher）
 alt 非老師身分
-  Phase --> API : 拒絕（無權限）
-  API --> TUI : 錯誤
+  API --> TUI : 錯誤 403「只有老師可以執行此操作」
 else 老師身分
-  Phase -> QCount : getQuestionCount()
-  alt 題目數 = 0
-    Phase --> API : 拒絕「尚未匯入題目，無法開啟搶答」
-    API --> TUI : 顯示提示，階段維持「準備中」
-  else 目前階段不是「準備中」（重複或同時操作）
-    Phase --> API : 拒絕 + 目前階段
+  API -> Phase : openAnswering()
+  Phase -> Phase : 取得 AppState.activityLock\n（與組別新增／移除／改名互斥）
+  alt 目前階段不是「準備中」（重複或同時操作）
+    Phase --> API : 拒絕 INVALID_TRANSITION + 目前階段
     API --> TUI : 顯示目前階段
-  else 題目數 > 0 且為「準備中」
+  else 準備中
+    Phase -> QCount : getQuestionCount()
+    alt 題目數 = 0
+      Phase --> API : 拒絕 NO_QUESTIONS「尚未匯入題目，無法開啟搶答」
+      API --> TUI : 顯示提示，階段維持「準備中」
+    else 題目數 > 0
     Phase -> Phase : 轉換為「搶答中」
     Phase -> BC : broadcast(PhaseChangeNotice: 搶答中)
-    BC -> Sessions : allSessions()
-    Sessions --> BC : 所有老師連線與學生成員
+    BC -> Sessions : connectedSessions()
+    Sessions --> BC : 所有已連線的老師連線與學生成員
     par 2 秒內推送至全部連線
       BC -> TUI : 階段 = 搶答中
       TUI --> T : 更新階段與按鈕（僅「結束搶答」可用）
@@ -88,15 +89,18 @@ else 老師身分
       BC -> SUI : 階段 = 搶答中
       SUI --> S : 畫面顯示「搶答中」
     end
+    Phase -> Phase : 釋放 activityLock
     Phase --> API : 成功
+    end
   end
 end
 
 == 4. 老師結束搶答並同步階段 ==
 T -> TUI : 按下「結束搶答」
 TUI -> API : 階段切換要求(sessionId, 結束搶答)
-API -> Phase : endAnswering(session)
-Phase -> Sessions : isTeacher(sessionId)
+API -> Sessions : isTeacher(sessionId)（require_teacher，非老師回 403）
+API -> Phase : endAnswering()
+Phase -> Phase : 取得 AppState.activityLock
 Phase -> Phase : 確認目前為「搶答中」並轉換為「已結束」
 Phase -> BC : broadcast(PhaseChangeNotice: 已結束)
 par
@@ -105,6 +109,8 @@ else
   BC -> SUI : 階段 = 已結束
   SUI --> S : 畫面顯示「已結束」
 end
+Phase -> Phase : 釋放 activityLock
+Phase --> API : 成功
 
 == 5. 斷線恢復與離開 ==
 SUI -> API : 重新連線(sessionId)
@@ -118,7 +124,7 @@ end
 S -> SUI : 關閉或重新整理分頁
 SUI -> API : 連線中斷
 API -> Sessions : remove(sessionId)
-API -> BC : 通知老師成員數變更
+API -> BC : broadcastGroupCounts()
 BC -> TUI : 更新各組成員數
 
 == 6. 老師新增／移除／改名組別（移除或改名 → 該組學生被踢回加入畫面） ==

@@ -94,7 +94,7 @@ DISCONNECTED ──逾時──► 移除
 ## SessionRegistry
 
 - 以 `session_id` 為鍵保存所有 `ClientSession`。
-- 方法：`register`、`remove`、`get`、`is_teacher`、`all_sessions`、`connected_sessions`、`member_count(group_code)`、
+- 方法：`register`、`remove`、`get`、`is_teacher`、`all_sessions`、`connected_sessions`、`teacher_sessions`、`member_count(group_code)`、
   `attach_websocket`、`mark_disconnected`、`sweep_expired`（清除逾時連線）、
   `remove_group_members(code)`（移除並回傳該組所有成員，供踢回通知）。
 
@@ -105,7 +105,20 @@ DISCONNECTED ──逾時──► 移除
 | `code` | `str` | 正式寫法，例如 `Group1` |
 
 - `matches(input)`：`input.strip().casefold() == code.casefold()`（FR-007）。
-- 成員數不存在 `Group` 上，由 `SessionRegistry.member_count()` 即時計算，避免兩份資料不一致。
+- 成員數不存在 `Group` 上，由 `SessionRegistry.member_count(group_code)` 即時計算，避免兩份資料不一致。
+- **人數計算規則**（FR-021）：狀態為 `PENDING`、`CONNECTED`、`DISCONNECTED` 的學生成員都計入該組人數；
+  成員從 `SessionRegistry` 移除（正常關閉、逾時、被踢回）後才扣除。
+
+## GroupSummary（domain）
+
+| 欄位 | 型別 | 說明 |
+|------|------|------|
+| `code` | `str` | 組別正式寫法 |
+| `member_count` | `int` | 依上述人數計算規則取得 |
+
+- 定義在 `backend/app/domain/group.py`，由 `GroupRegistry.list_with_member_counts()` 回傳。
+- API 層（`backend/app/api/schemas.py`）另有同名回應模型，負責轉成 camelCase 的 `{ "code", "memberCount" }`；
+  service 與 domain 不依賴 API 層型別。
 
 ## GroupRegistry
 
