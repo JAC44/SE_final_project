@@ -104,17 +104,17 @@ US3 老師切換階段並即時同步（P1）、US4 老師檢視與管理組別�
 
 > 先寫測試並確認失敗，再實作
 
-- [ ] T033 [P] [US1] 撰寫 `backend/tests/api/test_auth.py`：`POST /api/auth/teacher/login` 正確帳密 → 200，含 `sessionToken`、`role="teacher"`、`phase="PREPARING"`、10 組 `groups`；錯誤密碼、錯誤帳號、兩欄空白 → 401 `INVALID_CREDENTIALS` 且 `message` 為「帳號或密碼錯誤」；回應不含 `Set-Cookie`；連續登入兩次取得兩個不同且都有效的 token（FR-004a）
-- [ ] T034 [P] [US1] 撰寫 `backend/tests/ws/test_teacher_snapshot.py`：以老師 token 認證 WebSocket 後收到 `snapshot`，`role="teacher"`、含 `phase` 與 `groups`
-- [ ] T035 [P] [US1] 撰寫 `frontend/src/features/teacher-auth/TeacherLoginPage.test.tsx`：錯誤帳密顯示「帳號或密碼錯誤」並留在登入畫面；成功後呼叫 `startTeacherSession` 並顯示控制台與 PhaseBadge「準備中」
+- [X] T033 [P] [US1] 撰寫 `backend/tests/api/test_auth.py`：`POST /api/auth/teacher/login` 正確帳密 → 200，含 `sessionToken`、`role="teacher"`、`phase="PREPARING"`、10 組 `groups`；錯誤密碼、錯誤帳號、兩欄空白 → 401 `INVALID_CREDENTIALS` 且 `message` 為「帳號或密碼錯誤」；回應不含 `Set-Cookie`；連續登入兩次取得兩個不同且都有效的 token（FR-004a）
+- [X] T034 [P] [US1] 撰寫 `backend/tests/ws/test_teacher_snapshot.py`：以老師 token 認證 WebSocket 後收到 `snapshot`，`role="teacher"`、含 `phase` 與 `groups`
+- [X] T035 [P] [US1] 撰寫 `frontend/src/features/teacher-auth/TeacherLoginPage.test.tsx`：錯誤帳密顯示「帳號或密碼錯誤」並留在登入畫面；成功後呼叫 `startTeacherSession` 並顯示控制台與 PhaseBadge「準備中」
 
 ### Implementation for User Story 1
 
-- [ ] T036 [US1] 實作 `backend/app/services/teacher_auth.py`：`TeacherAccount.verify(account, password)` 兩欄皆以 `secrets.compare_digest` 比對 `config` 的示範帳密，任一不符或空白回傳 False；`TeacherAuthService.login()` 驗證失敗拋 `INVALID_CREDENTIALS`，成功建立 `TeacherSession`（PENDING）並 `register`
-- [ ] T037 [US1] 在 `backend/app/api/schemas.py` 新增 `TeacherLoginRequest(account, password)`、`TeacherLoginResponse(session_token, role, phase, groups)`，並實作 `backend/app/api/routers/auth.py` 的 `POST /api/auth/teacher/login`；在 `backend/app/main.py` 掛載此 router（依賴 T036）
-- [ ] T038 [US1] 實作 `frontend/src/features/teacher-auth/TeacherLoginPage.tsx`：帳號、密碼輸入框與送出按鈕；呼叫登入 API，失敗以 `ErrorMessage` 顯示 `message`，成功呼叫 `startTeacherSession`；頁面註明「示範帳密僅供本機示範使用」
-- [ ] T039 [US1] 實作 `frontend/src/features/teacher-console/TeacherConsole.tsx` 外框：顯示「老師控制台」標題與 `PhaseBadge`（目前階段隨 `phase_changed` 更新）；保留放置階段控制（US3）與組別面板（US4）的區塊
-- [ ] T040 [US1] 在 `frontend/src/App.tsx` 將 `/teacher` 佔位元件換成：無老師身分 → `TeacherLoginPage`；有老師身分 → `TeacherConsole`（依賴 T038、T039）
+- [X] T036 [US1] 實作 `backend/app/services/teacher_auth.py`：`TeacherAccount.verify(account, password)` 兩欄皆以 `secrets.compare_digest` 比對 `config` 的示範帳密，任一不符或空白回傳 False；`TeacherAuthService.login()` 驗證失敗拋 `INVALID_CREDENTIALS`，成功建立 `TeacherSession`（PENDING）並 `register`
+- [X] T037 [US1] 在 `backend/app/api/schemas.py` 新增 `TeacherLoginRequest(account, password)`、`TeacherLoginResponse(session_token, role, phase, groups)`，並實作 `backend/app/api/routers/auth.py` 的 `POST /api/auth/teacher/login`；在 `backend/app/main.py` 掛載此 router（依賴 T036）
+- [X] T038 [US1] 實作 `frontend/src/features/teacher-auth/TeacherLoginPage.tsx`：帳號、密碼輸入框與送出按鈕；呼叫登入 API，失敗以 `ErrorMessage` 顯示 `message`，成功呼叫 `startTeacherSession`；頁面註明「示範帳密僅供本機示範使用」
+- [X] T039 [US1] 實作 `frontend/src/features/teacher-console/TeacherConsole.tsx` 外框：顯示「老師控制台」標題與 `PhaseBadge`（目前階段隨 `phase_changed` 更新）；保留放置階段控制（US3）與組別面板（US4）的區塊
+- [X] T040 [US1] 在 `frontend/src/App.tsx` 將 `/teacher` 佔位元件換成：無老師身分 → `TeacherLoginPage`；有老師身分 → `TeacherConsole`（依賴 T038、T039）
 
 **Checkpoint**: US1 可獨立運作與測試
 
@@ -128,17 +128,17 @@ US3 老師切換階段並即時同步（P1）、US4 老師檢視與管理組別�
 
 ### Tests for User Story 2 ⚠️
 
-- [ ] T041 [P] [US2] 撰寫 `backend/tests/api/test_students_join.py`：`POST /api/students/join` 有效代碼 → 200，`group` 為正式寫法（輸入 `" group3 "` 回 `"Group3"`）；同代碼兩次 → 兩個不同 token；`Group99` → 404 `GROUP_NOT_FOUND`；空字串與純空白 → 422 `EMPTY_GROUP_CODE`；回應只含 `sessionToken`、`role`、`group`、`phase`（不含其他組別或人數）；四個階段都能加入（直接設定 `state.activity.phase`）；回應不含 `Set-Cookie`
-- [ ] T042 [P] [US2] 撰寫 `backend/tests/ws/test_student_channel.py`：學生 `snapshot` 只含 `role`、`phase`、`group`；其他學生加入時學生**不會**收到 `groups_updated`；老師會收到 `groups_updated` 且人數 +1；學生以 1001 關閉後老師收到人數 -1；異常中斷 10 秒內以同 token 重連會收到目前階段的 `snapshot`，逾時後重連 → 4401
-- [ ] T043 [P] [US2] 撰寫 `frontend/src/features/student-join/StudentJoinPage.test.tsx` 與 `frontend/src/features/student-activity/StudentActivityPage.test.tsx`：空白送出顯示「請輸入組別代碼」且不呼叫 API；API 回 `GROUP_NOT_FOUND` 時顯示其 `message`；成功後顯示組別與 PhaseBadge；學生畫面不顯示任何其他組別
+- [X] T041 [P] [US2] 撰寫 `backend/tests/api/test_students_join.py`：`POST /api/students/join` 有效代碼 → 200，`group` 為正式寫法（輸入 `" group3 "` 回 `"Group3"`）；同代碼兩次 → 兩個不同 token；`Group99` → 404 `GROUP_NOT_FOUND`；空字串與純空白 → 422 `EMPTY_GROUP_CODE`；回應只含 `sessionToken`、`role`、`group`、`phase`（不含其他組別或人數）；四個階段都能加入（直接設定 `state.activity.phase`）；回應不含 `Set-Cookie`
+- [X] T042 [P] [US2] 撰寫 `backend/tests/ws/test_student_channel.py`：學生 `snapshot` 只含 `role`、`phase`、`group`；其他學生加入時學生**不會**收到 `groups_updated`；老師會收到 `groups_updated` 且人數 +1；學生以 1001 關閉後老師收到人數 -1；異常中斷 10 秒內以同 token 重連會收到目前階段的 `snapshot`，逾時後重連 → 4401
+- [X] T043 [P] [US2] 撰寫 `frontend/src/features/student-join/StudentJoinPage.test.tsx` 與 `frontend/src/features/student-activity/StudentActivityPage.test.tsx`：空白送出顯示「請輸入組別代碼」且不呼叫 API；API 回 `GROUP_NOT_FOUND` 時顯示其 `message`；成功後顯示組別與 PhaseBadge；學生畫面不顯示任何其他組別
 
 ### Implementation for User Story 2
 
-- [ ] T044 [US2] 在 `backend/app/services/group_registry.py` 實作 `join(code)`：去除空白後為空 → `EMPTY_GROUP_CODE`；查無 → `GROUP_NOT_FOUND`；建立 `StudentMember`（PENDING、`group_code` 為正式寫法、`joined_at` 伺服器時間）並 `register`；呼叫 `broadcaster.broadcast_group_counts()`；成員數不設上限（FR-008）
-- [ ] T045 [US2] 在 `backend/app/api/schemas.py` 新增 `JoinRequest(group_code)`、`JoinResponse(session_token, role, group, phase)`，並實作 `backend/app/api/routers/students.py` 的 `POST /api/students/join`；在 `backend/app/main.py` 掛載（依賴 T044）
-- [ ] T046 [US2] 實作 `frontend/src/features/student-join/StudentJoinPage.tsx`：組別代碼輸入框；前端先檢查空白並顯示「請輸入組別代碼」；呼叫加入 API，錯誤以 `ErrorMessage` 顯示；成功呼叫 `startStudentSession`；若 `SessionProvider.notice` 有值則在頁面上方顯示（供踢回或連線失效提示使用），輸入框保持空白
-- [ ] T047 [US2] 實作 `frontend/src/features/student-activity/StudentActivityPage.tsx`：顯示所屬組別與 `PhaseBadge`，各階段的說明文字（例如「等待老師開啟搶答」）；保留子功能 3／4 擴充作答與結果的區塊註解
-- [ ] T048 [US2] 在 `frontend/src/App.tsx` 將 `/` 佔位元件換成：無學生身分 → `StudentJoinPage`；有學生身分 → `StudentActivityPage`（依賴 T046、T047）
+- [X] T044 [US2] 在 `backend/app/services/group_registry.py` 實作 `join(code)`：去除空白後為空 → `EMPTY_GROUP_CODE`；查無 → `GROUP_NOT_FOUND`；建立 `StudentMember`（PENDING、`group_code` 為正式寫法、`joined_at` 伺服器時間）並 `register`；呼叫 `broadcaster.broadcast_group_counts()`；成員數不設上限（FR-008）
+- [X] T045 [US2] 在 `backend/app/api/schemas.py` 新增 `JoinRequest(group_code)`、`JoinResponse(session_token, role, group, phase)`，並實作 `backend/app/api/routers/students.py` 的 `POST /api/students/join`；在 `backend/app/main.py` 掛載（依賴 T044）
+- [X] T046 [US2] 實作 `frontend/src/features/student-join/StudentJoinPage.tsx`：組別代碼輸入框；前端先檢查空白並顯示「請輸入組別代碼」；呼叫加入 API，錯誤以 `ErrorMessage` 顯示；成功呼叫 `startStudentSession`；若 `SessionProvider.notice` 有值則在頁面上方顯示（供踢回或連線失效提示使用），輸入框保持空白
+- [X] T047 [US2] 實作 `frontend/src/features/student-activity/StudentActivityPage.tsx`：顯示所屬組別與 `PhaseBadge`，各階段的說明文字（例如「等待老師開啟搶答」）；保留子功能 3／4 擴充作答與結果的區塊註解
+- [X] T048 [US2] 在 `frontend/src/App.tsx` 將 `/` 佔位元件換成：無學生身分 → `StudentJoinPage`；有學生身分 → `StudentActivityPage`（依賴 T046、T047）
 
 **Checkpoint**: US1、US2 皆可獨立運作
 
@@ -152,16 +152,16 @@ US3 老師切換階段並即時同步（P1）、US4 老師檢視與管理組別�
 
 ### Tests for User Story 3 ⚠️
 
-- [ ] T049 [P] [US3] 撰寫 `backend/tests/unit/test_phase_manager.py`（使用 `pytest.mark.anyio`）：題目數 0 時 `open_answering` → `NO_QUESTIONS` 且階段不變；題目數 3 時成功並廣播；`end_answering` 只在 ANSWERING 成功；非法轉換 → `INVALID_TRANSITION` 並帶目前階段；`publish_result` 只在 ENDED 成功且之後任何轉換皆被拒；以 `asyncio.gather` 同時送出兩次 `open_answering` → 恰好一次 accepted（FR-018）；轉換期間 `state.activity_lock.locked()` 為 True
-- [ ] T050 [P] [US3] 撰寫 `backend/tests/api/test_activity.py`：`GET /api/activity/phase` 老師與學生皆可、無 token → 401；`POST /api/activity/phase/open-answering` 與 `end-answering`：200 `{"accepted":true,"phase":...}`、學生 token → 403 `FORBIDDEN`、無 token → 401、題目數 0 → 409 `NO_QUESTIONS`、階段不符 → 409 `INVALID_TRANSITION` 且 `error.phase` 為目前階段；不存在 `publish-result` 端點（404）
-- [ ] T051 [P] [US3] 撰寫 `backend/tests/ws/test_phase_broadcast.py`：1 個老師 + 30 個學生連線，開啟搶答後全部在 2 秒內收到 `phase_changed`（SC-003），且在 HTTP 回應前已送出；結束搶答同理；搶答中新加入的學生 `snapshot` 為 `ANSWERING`
-- [ ] T052 [P] [US3] 撰寫 `frontend/src/features/teacher-console/PhaseControls.test.tsx` 與擴充 `StudentActivityPage.test.tsx`：準備中只有「開啟搶答」可按、搶答中只有「結束搶答」可按、已結束與結果已公布皆不可按；API 回 `NO_QUESTIONS` 時顯示其訊息；假 WebSocket 送出 `phase_changed` 後學生畫面更新為新階段
+- [X] T049 [P] [US3] 撰寫 `backend/tests/unit/test_phase_manager.py`（使用 `pytest.mark.anyio`）：題目數 0 時 `open_answering` → `NO_QUESTIONS` 且階段不變；題目數 3 時成功並廣播；`end_answering` 只在 ANSWERING 成功；非法轉換 → `INVALID_TRANSITION` 並帶目前階段；`publish_result` 只在 ENDED 成功且之後任何轉換皆被拒；以 `asyncio.gather` 同時送出兩次 `open_answering` → 恰好一次 accepted（FR-018）；轉換期間 `state.activity_lock.locked()` 為 True
+- [X] T050 [P] [US3] 撰寫 `backend/tests/api/test_activity.py`：`GET /api/activity/phase` 老師與學生皆可、無 token → 401；`POST /api/activity/phase/open-answering` 與 `end-answering`：200 `{"accepted":true,"phase":...}`、學生 token → 403 `FORBIDDEN`、無 token → 401、題目數 0 → 409 `NO_QUESTIONS`、階段不符 → 409 `INVALID_TRANSITION` 且 `error.phase` 為目前階段；不存在 `publish-result` 端點（404）
+- [X] T051 [P] [US3] 撰寫 `backend/tests/ws/test_phase_broadcast.py`：1 個老師 + 30 個學生連線，開啟搶答後全部在 2 秒內收到 `phase_changed`（SC-003），且在 HTTP 回應前已送出；結束搶答同理；搶答中新加入的學生 `snapshot` 為 `ANSWERING`
+- [X] T052 [P] [US3] 撰寫 `frontend/src/features/teacher-console/PhaseControls.test.tsx` 與擴充 `StudentActivityPage.test.tsx`：準備中只有「開啟搶答」可按、搶答中只有「結束搶答」可按、已結束與結果已公布皆不可按；API 回 `NO_QUESTIONS` 時顯示其訊息；假 WebSocket 送出 `phase_changed` 後學生畫面更新為新階段
 
 ### Implementation for User Story 3
 
-- [ ] T053 [US3] 實作 `backend/app/services/phase_manager.py` 的 `ActivityPhaseManager`：`open_answering()`、`end_answering()`、`publish_result()`、`current_phase()`，皆**不帶 session 參數、不檢查老師身分**（身分由 API 層 `require_teacher` 負責，對應類別圖與時序圖第 3、4 段）；每次轉換都 `async with state.activity_lock:` 查轉換表 → 檢查 guard（`question_count_provider.get_question_count() > 0`）→ `activity.transition_to` → `broadcaster.broadcast(PhaseChangeNotice)`，全部在鎖內完成；失敗拋 `NO_QUESTIONS` 或 `INVALID_TRANSITION`（附 `phase`）；在 `AppState` 中建立並持有此 manager（`backend/app/state.py`）
-- [ ] T054 [US3] 實作 `backend/app/api/routers/activity.py`：`GET /api/activity/phase`（任何有效 session）、`POST /api/activity/phase/open-answering`、`POST /api/activity/phase/end-answering`（以 `require_teacher` 檢查老師身分，這是唯一的身分檢查點，非老師回 403 `FORBIDDEN`，通過後才呼叫 `ActivityPhaseManager`）；不提供 `publish-result`（保留給子功能 4，檔內註解）；在 `backend/app/main.py` 掛載（依賴 T053）
-- [ ] T055 [US3] 實作 `frontend/src/features/teacher-console/PhaseControls.tsx`：「開啟搶答」「結束搶答」按鈕依目前階段啟用（FR-019）；呼叫對應 API，錯誤以 `ErrorMessage` 顯示；成功後畫面由 `phase_changed` 更新；放入 `TeacherConsole.tsx` 的階段控制區塊
+- [X] T053 [US3] 實作 `backend/app/services/phase_manager.py` 的 `ActivityPhaseManager`：`open_answering()`、`end_answering()`、`publish_result()`、`current_phase()`，皆**不帶 session 參數、不檢查老師身分**（身分由 API 層 `require_teacher` 負責，對應類別圖與時序圖第 3、4 段）；每次轉換都 `async with state.activity_lock:` 查轉換表 → 檢查 guard（`question_count_provider.get_question_count() > 0`）→ `activity.transition_to` → `broadcaster.broadcast(PhaseChangeNotice)`，全部在鎖內完成；失敗拋 `NO_QUESTIONS` 或 `INVALID_TRANSITION`（附 `phase`）；在 `AppState` 中建立並持有此 manager（`backend/app/state.py`）
+- [X] T054 [US3] 實作 `backend/app/api/routers/activity.py`：`GET /api/activity/phase`（任何有效 session）、`POST /api/activity/phase/open-answering`、`POST /api/activity/phase/end-answering`（以 `require_teacher` 檢查老師身分，這是唯一的身分檢查點，非老師回 403 `FORBIDDEN`，通過後才呼叫 `ActivityPhaseManager`）；不提供 `publish-result`（保留給子功能 4，檔內註解）；在 `backend/app/main.py` 掛載（依賴 T053）
+- [X] T055 [US3] 實作 `frontend/src/features/teacher-console/PhaseControls.tsx`：「開啟搶答」「結束搶答」按鈕依目前階段啟用（FR-019）；呼叫對應 API，錯誤以 `ErrorMessage` 顯示；成功後畫面由 `phase_changed` 更新；放入 `TeacherConsole.tsx` 的階段控制區塊
 
 **Checkpoint**: US1–US3 可獨立運作，跨分頁階段同步完成
 

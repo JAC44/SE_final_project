@@ -1,13 +1,18 @@
 import { BrowserRouter, Route, Routes } from "react-router-dom";
-import { SessionProvider } from "./session/SessionProvider";
+import { SessionProvider, useSession } from "./session/SessionProvider";
+import { StudentActivityPage } from "./features/student-activity/StudentActivityPage";
+import { StudentJoinPage } from "./features/student-join/StudentJoinPage";
+import { TeacherLoginPage } from "./features/teacher-auth/TeacherLoginPage";
+import { TeacherConsole } from "./features/teacher-console/TeacherConsole";
 
-// 佔位元件：US1／US2 會以實際畫面取代
-function StudentEntryPlaceholder() {
-  return <h1>學生入口</h1>;
+export function StudentEntry() {
+  const { role } = useSession();
+  return role === "student" ? <StudentActivityPage /> : <StudentJoinPage />;
 }
 
-function TeacherEntryPlaceholder() {
-  return <h1>老師入口</h1>;
+export function TeacherEntry() {
+  const { role } = useSession();
+  return role === "teacher" ? <TeacherConsole /> : <TeacherLoginPage />;
 }
 
 export function App() {
@@ -15,8 +20,8 @@ export function App() {
     <SessionProvider>
       <BrowserRouter>
         <Routes>
-          <Route path="/" element={<StudentEntryPlaceholder />} />
-          <Route path="/teacher" element={<TeacherEntryPlaceholder />} />
+          <Route path="/" element={<StudentEntry />} />
+          <Route path="/teacher" element={<TeacherEntry />} />
         </Routes>
       </BrowserRouter>
     </SessionProvider>

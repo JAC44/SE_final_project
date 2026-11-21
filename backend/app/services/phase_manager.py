@@ -1,0 +1,50 @@
+from __future__ import annotations
+
+from typing import TYPE_CHECKING
+
+from app.domain.activity import PhaseChangeResult
+from app.domain.phase import TRANSITIONS, ActivityPhase
+from app.errors import AppError
+
+if TYPE_CHECKING:
+    from app.state import AppState
+
+
+class ActivityPhaseManager:
+    """階段切換。不檢查老師身分（由 API 層 require_teacher 負責）。
+
+    每次轉換都在 AppState.activity_lock 內：查轉換表 → 檢查 guard → 轉換 → 廣播。
+    """
+
+    def __init__(self, state: "AppState"):
+        self.state = state
+
+    def current_phase(self) -> ActivityPhase:
+        return self.state.activity.phase
+
+    async def open_answering(self) -> PhaseChangeResult:
+        return await self._transition("open_answering")
+
+    async def end_answering(self) -> PhaseChangeResult:
+        return await self._transition("end_answering")
+
+    async def publish_result(self) -> PhaseChangeResult:
+        return await self._transition("publish_result")
+
+    async def _transition(self, action: str) -> PhaseChangeResult:
+        state = self.state
+        transition = TRANSITIONS[action]
+        async with state.activity_lock:
+            phase = state.activity.phase
+            if phase is not transition.source:
+                raise AppError.of(
+                    "INVALID_TRANSITION", extra={"phase": phase.name}, 階段=phase.display_name
+                )
+            if (
+                "has_questions" in transition.guards
+                and state.question_count_provider.get_question_count() <= 0
+            ):
+                raise AppError.of("NO_QUESTIONS")
+            notice = state.activity.transition_to(transition.target)
+            await state.broadcaster.broadcast(notice)
+        return PhaseChangeResult(True, transition.target)

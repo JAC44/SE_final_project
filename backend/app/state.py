@@ -5,6 +5,8 @@ from fastapi import Request
 from app.domain.activity import Activity
 from app.services.broadcaster import PhaseBroadcaster
 from app.services.group_registry import GroupRegistry
+from app.services.phase_manager import ActivityPhaseManager
+from app.services.teacher_auth import TeacherAuthService
 from app.services.question_count import QuestionCountProvider, ZeroQuestionCountProvider
 from app.services.session_registry import SessionRegistry
 
@@ -24,6 +26,8 @@ class AppState:
             question_count_provider or ZeroQuestionCountProvider()
         )
         self.activity_lock = asyncio.Lock()
+        self.phase_manager = ActivityPhaseManager(self)
+        self.teacher_auth = TeacherAuthService(self)
 
 
 def get_state(request: Request) -> AppState:

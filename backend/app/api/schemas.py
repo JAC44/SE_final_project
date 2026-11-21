@@ -24,3 +24,36 @@ class ErrorDetail(CamelModel):
 
 class ErrorBody(CamelModel):
     error: ErrorDetail
+
+
+class TeacherLoginRequest(CamelModel):
+    account: str = ""
+    password: str = ""
+
+
+class TeacherLoginResponse(CamelModel):
+    session_token: str
+    role: str
+    phase: str
+    groups: list[GroupSummaryOut]
+
+
+class JoinRequest(CamelModel):
+    group_code: str = ""
+
+
+class JoinResponse(CamelModel):
+    session_token: str
+    role: str
+    group: str
+    phase: str
+
+
+class PhaseResponse(CamelModel):
+    phase: str
+    changed_at: str
+
+
+class PhaseChangeResponse(CamelModel):
+    accepted: bool
+    phase: str
