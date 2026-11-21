@@ -1,0 +1,144 @@
+import {
+  CLOSE_REPLACED,
+  CLOSE_UNAUTHENTICATED,
+  type GroupSummary,
+  type Phase,
+  type ServerMessage,
+} from "../api/types";
+
+export interface SyncHandlers {
+  onSnapshot?: (msg: Extract<ServerMessage, { type: "snapshot" }>) => void;
+  onPhaseChanged?: (phase: Phase, changedAt: string) => void;
+  onGroupsUpdated?: (groups: GroupSummary[]) => void;
+  onSessionInvalid?: () => void;
+  onReplaced?: () => void;
+}
+
+export interface SyncOptions {
+  pingIntervalMs?: number;
+  retryDelaysMs?: number[];
+  graceMs?: number;
+  url?: string;
+}
+
+function defaultUrl(): string {
+  const scheme = location.protocol === "https:" ? "wss" : "ws";
+  return `${scheme}://${location.host}/ws`;
+}
+
+/** 階段同步用戶端：WS 連線、auth、重連、訊息分派。 */
+export class PhaseSyncClient {
+  private ws: WebSocket | null = null;
+  private token: string | null = null;
+  private closedByUser = false;
+  private pingTimer: ReturnType<typeof setInterval> | null = null;
+  private retryTimer: ReturnType<typeof setTimeout> | null = null;
+  private failedSince: number | null = null;
+  private attempt = 0;
+
+  private readonly pingIntervalMs: number;
+  private readonly retryDelaysMs: number[];
+  private readonly graceMs: number;
+  private readonly url: string | undefined;
+
+  constructor(
+    private handlers: SyncHandlers,
+    opts: SyncOptions = {},
+  ) {
+    this.pingIntervalMs = opts.pingIntervalMs ?? 20_000;
+    this.retryDelaysMs = opts.retryDelaysMs ?? [1000, 2000, 4000];
+    this.graceMs = opts.graceMs ?? 10_000;
+    this.url = opts.url;
+  }
+
+  connect(token: string): void {
+    this.token = token;
+    this.closedByUser = false;
+    this.open();
+  }
+
+  close(): void {
+    this.closedByUser = true;
+    this.cleanupTimers();
+    const ws = this.ws;
+    this.ws = null;
+    if (ws) {
+      ws.onopen = ws.onmessage = ws.onclose = null;
+      try {
+        ws.close(1000);
+      } catch {
+        /* 已關閉 */
+      }
+    }
+  }
+
+  private open(): void {
+    const ws = new WebSocket(this.url ?? defaultUrl());
+    this.ws = ws;
+    ws.onopen = () => {
+      ws.send(JSON.stringify({ type: "auth", token: this.token }));
+      this.pingTimer = setInterval(() => {
+        if (ws.readyState === 1) ws.send(JSON.stringify({ type: "ping" }));
+      }, this.pingIntervalMs);
+    };
+    ws.onmessage = (ev: MessageEvent) => this.dispatch(ev.data);
+    ws.onclose = (ev: CloseEvent) => this.handleClose(ev.code);
+  }
+
+  private dispatch(raw: unknown): void {
+    let msg: ServerMessage;
+    try {
+      msg = JSON.parse(String(raw)) as ServerMessage;
+    } catch {
+      return;
+    }
+    switch (msg.type) {
+      case "snapshot":
+        this.failedSince = null;
+        this.attempt = 0;
+        this.handlers.onSnapshot?.(msg);
+        break;
+      case "phase_changed":
+        this.handlers.onPhaseChanged?.(msg.phase, msg.changedAt);
+        break;
+      case "groups_updated":
+        this.handlers.onGroupsUpdated?.(msg.groups);
+        break;
+      default:
+        break; // pong 與其他類型（kicked 留到 US4）
+    }
+  }
+
+  private handleClose(code: number): void {
+    this.cleanupTimers();
+    this.ws = null;
+    if (this.closedByUser) return;
+    if (code === CLOSE_UNAUTHENTICATED) {
+      this.handlers.onSessionInvalid?.();
+      return;
+    }
+    if (code === CLOSE_REPLACED) {
+      this.handlers.onReplaced?.();
+      return;
+    }
+    // 異常中斷：1、2、4 秒間隔重試，累計超過寬限期則視為失效
+    const now = Date.now();
+    if (this.failedSince === null) this.failedSince = now;
+    const delay = this.retryDelaysMs[Math.min(this.attempt, this.retryDelaysMs.length - 1)];
+    if (now + delay - this.failedSince > this.graceMs) {
+      this.handlers.onSessionInvalid?.();
+      return;
+    }
+    this.attempt += 1;
+    this.retryTimer = setTimeout(() => {
+      this.retryTimer = null;
+      if (!this.closedByUser) this.open();
+    }, delay);
+  }
+
+  private cleanupTimers(): void {
+    if (this.pingTimer) clearInterval(this.pingTimer);
+    if (this.retryTimer) clearTimeout(this.retryTimer);
+    this.pingTimer = this.retryTimer = null;
+  }
+}
