@@ -1,5 +1,6 @@
 import { useSession } from "../../session/SessionProvider";
 import { PhaseBadge } from "../../shared/components/PhaseBadge";
+import { GroupPanel } from "./GroupPanel";
 import { PhaseControls } from "./PhaseControls";
 
 export function TeacherConsole() {
@@ -11,8 +12,7 @@ export function TeacherConsole() {
         目前階段：<PhaseBadge phase={phase} />
       </p>
       <PhaseControls />
-      {/* 組別面板（US4）放在這裡 */}
-      <section data-testid="group-panel-slot" />
+      <GroupPanel />
     </main>
   );
 }

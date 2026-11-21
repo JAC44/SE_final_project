@@ -86,6 +86,7 @@ export function SessionProvider({ children }: { children: ReactNode }) {
         onGroupsUpdated: (groups) => setState((s) => ({ ...s, groups })),
         onSessionInvalid: () => clearSession(INVALID_NOTICE),
         onReplaced: () => clearSession(REPLACED_NOTICE),
+        onKicked: (message) => clearSession(message),
       });
       clientRef.current = client;
       client.connect(token);

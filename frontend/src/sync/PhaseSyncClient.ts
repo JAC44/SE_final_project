@@ -1,4 +1,5 @@
 import {
+  CLOSE_KICKED,
   CLOSE_REPLACED,
   CLOSE_UNAUTHENTICATED,
   type GroupSummary,
@@ -12,6 +13,7 @@ export interface SyncHandlers {
   onGroupsUpdated?: (groups: GroupSummary[]) => void;
   onSessionInvalid?: () => void;
   onReplaced?: () => void;
+  onKicked?: (message: string) => void;
 }
 
 export interface SyncOptions {
@@ -20,6 +22,8 @@ export interface SyncOptions {
   graceMs?: number;
   url?: string;
 }
+
+export const KICKED_FALLBACK_MESSAGE = "所屬組別已變更，請重新加入";
 
 function defaultUrl(): string {
   const scheme = location.protocol === "https:" ? "wss" : "ws";
@@ -35,6 +39,7 @@ export class PhaseSyncClient {
   private retryTimer: ReturnType<typeof setTimeout> | null = null;
   private failedSince: number | null = null;
   private attempt = 0;
+  private kickedNotified = false;
 
   private readonly pingIntervalMs: number;
   private readonly retryDelaysMs: number[];
@@ -104,8 +109,14 @@ export class PhaseSyncClient {
       case "groups_updated":
         this.handlers.onGroupsUpdated?.(msg.groups);
         break;
+      case "kicked":
+        // 停止重連；身分清除與提示交給 SessionProvider
+        this.kickedNotified = true;
+        this.closedByUser = true;
+        this.handlers.onKicked?.(msg.message);
+        break;
       default:
-        break; // pong 與其他類型（kicked 留到 US4）
+        break; // pong
     }
   }
 
@@ -113,6 +124,10 @@ export class PhaseSyncClient {
     this.cleanupTimers();
     this.ws = null;
     if (this.closedByUser) return;
+    if (code === CLOSE_KICKED) {
+      if (!this.kickedNotified) this.handlers.onKicked?.(KICKED_FALLBACK_MESSAGE);
+      return;
+    }
     if (code === CLOSE_UNAUTHENTICATED) {
       this.handlers.onSessionInvalid?.();
       return;

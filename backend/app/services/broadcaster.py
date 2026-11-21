@@ -4,7 +4,7 @@ import asyncio
 from typing import TYPE_CHECKING
 
 from app.domain.activity import PhaseChangeNotice
-from app.domain.session import ClientSession
+from app.domain.session import ClientSession, KickNotice, SessionStatus, StudentMember
 
 if TYPE_CHECKING:
     from app.state import AppState
@@ -18,7 +18,7 @@ def groups_message(summaries) -> dict:
 
 
 class PhaseBroadcaster:
-    """只負責推送；notify_kicked 留到 US4。"""
+    """只負責推送。"""
 
     def __init__(self, state: "AppState"):
         self.state = state
@@ -48,3 +48,19 @@ class PhaseBroadcaster:
             s for s in self.state.session_registry.teacher_sessions() if s.websocket is not None
         ]
         await asyncio.gather(*(self._send(s, message) for s in targets))
+
+    async def notify_kicked(self, members: list[StudentMember], notice: KickNotice) -> None:
+        """只對 CONNECTED 的成員送出 kicked，接著以 4410 關閉連線。"""
+        message = notice.to_message()
+
+        async def one(m: StudentMember) -> None:
+            ws = m.websocket
+            if ws is None or m.status is not SessionStatus.CONNECTED:
+                return
+            try:
+                await ws.send_json(message)
+                await ws.close(code=4410)
+            except Exception:
+                pass
+
+        await asyncio.gather(*(one(m) for m in members))

@@ -5,7 +5,7 @@ from fastapi import FastAPI
 
 from app import config
 from app.api import ws
-from app.api.routers import activity, auth, students
+from app.api.routers import activity, auth, groups, students
 from app.errors import register_error_handlers
 from app.services.question_count import build_question_count_provider
 from app.state import AppState
@@ -39,7 +39,7 @@ def create_app() -> FastAPI:
     app.include_router(auth.router)
     app.include_router(students.router)
     app.include_router(activity.router)
-    # groups router 由 US4 加入
+    app.include_router(groups.router)
     return app
 
 

@@ -71,8 +71,8 @@ async def ws_endpoint(websocket: WebSocket) -> None:
             if isinstance(data, dict) and data.get("type") == "ping":
                 await websocket.send_json({"type": "pong"})
     except WebSocketDisconnect as e:
-        if session.websocket is not websocket:
-            return  # 已被新連線取代，或已被伺服器移除
+        if session.websocket is not websocket or registry.get(session.session_id) is not session:
+            return  # 已被新連線取代，或已被伺服器移除（例如被踢回）
         if e.code in (1000, 1001):
             registry.remove(session.session_id)
             await state.broadcaster.broadcast_group_counts()

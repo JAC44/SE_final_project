@@ -1,12 +1,13 @@
 import { render } from "@testing-library/react";
 import { useEffect, type ReactElement } from "react";
-import type { Phase } from "../api/types";
+import type { GroupSummary, Phase } from "../api/types";
 import { SessionProvider, useSession } from "../session/SessionProvider";
 
 interface Seed {
   role: "teacher" | "student";
   phase?: Phase;
   group?: string;
+  groups?: GroupSummary[];
 }
 
 function Seeder({ seed }: { seed: Seed }) {
@@ -14,7 +15,7 @@ function Seeder({ seed }: { seed: Seed }) {
   useEffect(() => {
     const phase = seed.phase ?? "PREPARING";
     if (seed.role === "teacher") {
-      s.startTeacherSession({ sessionToken: "t-token", role: "teacher", phase, groups: [] });
+      s.startTeacherSession({ sessionToken: "t-token", role: "teacher", phase, groups: seed.groups ?? [] });
     } else {
       s.startStudentSession({
         sessionToken: "s-token",

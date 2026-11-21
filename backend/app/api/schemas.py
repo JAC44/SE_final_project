@@ -57,3 +57,16 @@ class PhaseResponse(CamelModel):
 class PhaseChangeResponse(CamelModel):
     accepted: bool
     phase: str
+
+
+class GroupCreateRequest(CamelModel):
+    code: str = ""
+
+
+class GroupRenameRequest(CamelModel):
+    new_code: str = ""
+
+
+class GroupsResponse(CamelModel):
+    groups: list[GroupSummaryOut]
+    kicked_members: int | None = None
