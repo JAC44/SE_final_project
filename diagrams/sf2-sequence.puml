@@ -38,6 +38,11 @@ TUI -> TUI : 按鈕停用（避免重複送出）
 TUI -> API : 匯入要求(sessionId, input)
 API -> API : require_teacher
 API -> Import : importFrom(input)
+alt importInProgress = true（其他分頁或同分頁已有匯入進行中）
+  Import --> API : IMPORT_IN_PROGRESS
+  API --> TUI : 「已有匯入正在進行，請稍候」（進行中的匯入不受影響）
+else 沒有進行中的匯入
+Import -> Import : importInProgress = true
 Import -> Phase : currentPhase()
 alt 不是「準備中」
   Import --> API : PHASE_LOCKED
@@ -78,9 +83,11 @@ else 準備中
       BC -> TUI2 : 題號清單已更新
     end
     Import --> API : ImportSummary
-    API --> TUI : 成功：試算表名稱、題數、作答格總數、\n題號清單與各題作答格數
-    TUI --> T : 顯示題號清單供確認，按鈕恢復可用
+    API --> TUI : 成功：試算表名稱、題數、作答格總數、\n題號清單與各題作答格位置、各工作表辨識版面
+    TUI --> T : 顯示題號清單與作答格數（「辨識細節」預設收合，\n展開可看作答格位置與題號欄／作答欄／表頭列），按鈕恢復可用
   end
+end
+Import -> Import : finally：importInProgress = false\n（成功、ImportError、非預期例外皆執行）
 end
 
 == 3. 匯入失敗（全有或全無，題庫維持原狀） ==
@@ -118,7 +125,7 @@ else 網路中斷或 Google 暫時無法使用
 else 金鑰未設定
   Import --> API : KEY_NOT_CONFIGURED（附設定方式）
 end
-note over Import, Bank : 失敗時從未呼叫 replace，題庫與題數保持匯入前的狀態
+note over Import, Bank : 失敗時從未呼叫 replace，題庫與題數保持匯入前的狀態；\nimportInProgress 一律在 finally 重設為 false，下一次匯入可正常執行
 API --> TUI : 各類錯誤的訊息（彼此可區分）
 TUI --> T : 顯示錯誤，題號清單不變
 

@@ -100,10 +100,12 @@ class GuidedNotesParser <<題號與作答格動態辨識>> {
 
 note right of GuidedNotesParser
   只依表頭文字與表單結構辨識，不寫死任何儲存格、列、欄或工作表名稱：
-  1. 表頭列：同列有「題號類」與「作答類」文字 → 題號欄、作答欄
-     （合併表頭取最左欄；表頭以上的列略過）
+  1. 表頭列：同列有「題號類」與「作答類」表頭格 → 題號欄、作答欄
+     （表頭格 ≤ 10 字；不分大小寫與全半形；關鍵字用「包含」比對，
+      單字元 Q／答／# 須完全相等；合併表頭取最左欄；表頭以上的列略過）
   2. 備援：題號欄＝出現題號格的最左欄；作答欄＝題號區域最右側有內容或合併的欄
-  3. 題號格：題號欄中符合 1／1.／Q1／第1題 的儲存格，可縱向合併
+  3. 題號格：只在題號欄辨識；1、1.、1、、1)、(1)、（1）、Q1、Q.1、Q 1、
+     第1題、一、（一）、第一題 等（全形數字視同半形），可縱向合併
   4. 涵蓋範圍：題號格所在列（含縱向合併）到下一題號之前，
      排除分隔列（橫向合併跨多欄且無內容）與空白列
   5. 作答格：範圍內作答欄的每個儲存格（合併取左上角），不依內容判斷
@@ -140,9 +142,16 @@ class ImportSummary <<匯入摘要（給老師畫面）>> {
   +title: String
   +questionCount: int
   +answerCellCount: int
-  +questions: List<(number, answerCellCount)>
+  +questions: List<(number, answerCells)>
+  +layouts: List<SheetLayout>
   +importedAt: DateTime
 }
+
+note bottom of ImportSummary
+  畫面預設只顯示題號與作答格數；
+  展開「辨識細節」才顯示 answerCells 位置
+  與各工作表的 layouts（表頭列、題號欄、作答欄、辨識方式）
+end note
 
 class QuestionBank <<題庫>> {
   -current: GuidedNotesImport [0..1]
@@ -160,11 +169,15 @@ note right of QuestionBank
 end note
 
 class GuidedNotesImportService <<匯入服務>> {
+  -importInProgress: bool
   +importFrom(input: String): ImportSummary
   +serviceAccountInfo(): ServiceAccountInfo
 }
 
 note right of GuidedNotesImportService
+  0. 若 importInProgress → 立即拒絕 IMPORT_IN_PROGRESS；
+     否則設為 true，並保證在結束時（成功、ImportError、
+     非預期例外）一律重設為 false
   1. 前置確認「準備中」（不持鎖）
   2. 解析連結 → 讀取快照 → 確認編輯權限 → 解析題目
      （網路讀取期間不持有 activityLock）
@@ -191,6 +204,7 @@ enum ImportErrorCode <<匯入錯誤代碼>> {
   SHEETS_UNAVAILABLE
   KEY_NOT_CONFIGURED
   PHASE_LOCKED
+  IMPORT_IN_PROGRESS
 }
 
 class ImportError <<匯入錯誤>> {
@@ -225,5 +239,6 @@ Question "1" *-- "1..*" AnswerCell
 GuidedNotesImport "1" *-- "1..200" Question
 QuestionBank o-- "0..1" GuidedNotesImport
 QuestionBank ..> ImportSummary : 建立
+ImportSummary o-- SheetLayout
 ImportError --> ImportErrorCode
 @enduml
