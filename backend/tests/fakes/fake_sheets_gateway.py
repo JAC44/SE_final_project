@@ -27,6 +27,11 @@ from app.domain.spreadsheet import (
 
 DEFAULT_EMAIL = "fake-importer@test.invalid"
 
+SAMPLES_DIR = Path(__file__).resolve().parents[3] / "specs" / "002-guided-notes-import" / "samples"
+GROUP_SAMPLE = SAMPLES_DIR / "軟工期末專案_題組_範例.xlsx"
+SINGLE_SAMPLE = SAMPLES_DIR / "軟工期末專案_單題_範例.xlsx"
+VARIATION_SAMPLE = SAMPLES_DIR / "軟工期末專案_格式變化_測試.xlsx"
+
 
 def _is_blank(v: CellValue) -> bool:
     return v is None or v == ""

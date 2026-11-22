@@ -4,6 +4,7 @@ import pytest
 from fastapi.testclient import TestClient
 
 from app.main import create_app
+from tests.fakes.fake_sheets_gateway import GROUP_SAMPLE, FakeSheetsGateway
 from app.domain.question import AnswerCell, GuidedNotesImport, Question, SheetLayout
 
 
@@ -18,14 +19,28 @@ class FakeClock:
         self.current += timedelta(seconds=seconds)
 
 
+@pytest.fixture(autouse=True)
+def _no_real_credentials(monkeypatch):
+    """每個測試建立 app 之前移除金鑰環境變數：測試絕不讀取開發機上的真實金鑰。"""
+    monkeypatch.delenv("GOOGLE_APPLICATION_CREDENTIALS", raising=False)
+
+
 @pytest.fixture
-def app():
+def app(_no_real_credentials):
     return create_app()
 
 
 @pytest.fixture
 def state(app):
     return app.state.app_state
+
+
+@pytest.fixture(autouse=True)
+def fake_gateway(state):
+    """預設所有測試都用假版 gateway（題組範本），不連網、不需金鑰。"""
+    gateway = FakeSheetsGateway.from_xlsx(GROUP_SAMPLE)
+    state.import_service.gateway = gateway
+    return gateway
 
 
 @pytest.fixture

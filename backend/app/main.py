@@ -4,8 +4,10 @@ from contextlib import asynccontextmanager
 from fastapi import FastAPI
 
 from app.api import ws
-from app.api.routers import activity, auth, groups, students
+from app.api.routers import activity, auth, groups, questions, students
 from app.errors import register_error_handlers
+from app.integrations.google_sheets import GoogleSheetsGateway
+from app.integrations.service_account import ServiceAccountConfig
 from app.state import AppState
 
 SWEEP_INTERVAL_SECONDS = 1
@@ -20,7 +22,8 @@ async def _sweeper(state: AppState) -> None:
 
 
 def create_app() -> FastAPI:
-    state = AppState()
+    account = ServiceAccountConfig.from_env()
+    state = AppState(GoogleSheetsGateway(account), account.problem)
 
     @asynccontextmanager
     async def lifespan(_: FastAPI):
@@ -38,6 +41,7 @@ def create_app() -> FastAPI:
     app.include_router(students.router)
     app.include_router(activity.router)
     app.include_router(groups.router)
+    app.include_router(questions.router)
     return app
 
 

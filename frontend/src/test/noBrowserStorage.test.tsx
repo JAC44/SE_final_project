@@ -38,16 +38,22 @@ describe("不使用 Cookie 與瀏覽器儲存（FR-004）", () => {
   });
 
   it("老師登入、學生加入、階段更新、被踢回的流程中皆不呼叫儲存 API", async () => {
+    // 依路徑回應（老師控制台進入時還會取得匯入狀態，不能依呼叫順序）
     vi.stubGlobal(
       "fetch",
-      vi
-        .fn()
-        .mockResolvedValueOnce(
-          json(200, { sessionToken: "t", role: "teacher", phase: "PREPARING", groups: [] }),
-        )
-        .mockResolvedValueOnce(
-          json(200, { sessionToken: "s", role: "student", group: "Group1", phase: "PREPARING" }),
-        ),
+      vi.fn(async (url: string) => {
+        if (url === "/api/auth/teacher/login")
+          return json(200, { sessionToken: "t", role: "teacher", phase: "PREPARING", groups: [] });
+        if (url === "/api/students/join")
+          return json(200, { sessionToken: "s", role: "student", group: "Group1", phase: "PREPARING" });
+        if (url === "/api/questions/import-status")
+          return json(200, {
+            serviceAccount: { configured: true, email: "a@b.invalid", setupHint: "x" },
+            current: null,
+            importInProgress: false,
+          });
+        throw new Error(`未預期的請求：${url}`);
+      }),
     );
 
     // 老師登入
