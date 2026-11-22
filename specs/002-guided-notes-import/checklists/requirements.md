@@ -37,7 +37,7 @@
 - [x] 原則 VI：服務帳戶金鑰不進 repo、由環境變數指定路徑、缺少時明確提示（FR-023～FR-025）；`samples/` 範本經確認無個資
 - [x] 原則 VIII：已更新 `system-component.puml`、`sf2-class.puml`、`sf2-sequence.puml`，並以
       `java -jar plantuml.jar "./diagrams/*.puml"` 轉為同目錄 PNG
-- [x] 原則 IX：只在本機運行，Google Sheets 為唯一外部依賴
+- [x] 原則 IX：只在本機運行，不架設對外伺服器；外部依賴為 Google Sheets API（讀取／寫回）與 Google Drive API（只讀中繼資料，確認編輯權限）
 - [x] 原則 XI：子功能 2 獨立擁有規格目錄，並列出與子功能 1、3、5 的相依
 
 ## Notes

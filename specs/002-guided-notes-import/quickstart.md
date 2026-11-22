@@ -76,7 +76,7 @@ cd frontend; npm test
 實作完成後逐項確認，結果記錄於 `specs/002-guided-notes-import/diagram-consistency.md`：
 
 - [ ] `sf2-class.puml` 每個類別都有對應程式（`SpreadsheetRef`、`SpreadsheetSnapshot`、`SheetGrid`、`GridRange`、`ServiceAccountConfig`、
-      `SheetsGateway`（Protocol）與 `GoogleSheetsGateway`、`GuidedNotesParser`、`SheetLayout`、`Question`、`AnswerCell`、`GuidedNotesImport`、
+      `SheetsGateway`（Protocol）與 `GoogleSheetsGateway`、`GuidedNotesParser`、`ParseResult`、`SheetLayout`、`Question`、`AnswerCell`、`GuidedNotesImport`、
       `ImportSummary`、`QuestionBank`、`GuidedNotesImportService`、`ServiceAccountInfo`、`ImportError`／`ImportErrorCode`），方法名稱一致（snake_case 對應）。
 - [ ] `QuestionBank` 實作 `QuestionCountProvider`，`AppState.question_count_provider` 指向題庫；`VIBE_DEV_QUESTION_COUNT` 已完全移除。
 - [ ] `sf2-sequence.puml` 五段流程與實作順序一致：旗標檢查 → 前置確認準備中 → 金鑰 → 連結 → 讀取（不持鎖）→ 編輯權限 → 解析 →

@@ -69,7 +69,7 @@ else 準備中
     end
   end
   Parser -> Parser : 檢查題號唯一、每題至少 1 個作答格、\n作答格不跨題、題數不超過 200
-  Parser --> Import : List<Question>（題號、順序、作答格清單）
+  Parser --> Import : ParseResult（questions：題號、順序、作答格清單；\nlayouts：各工作表版面）
   Import -> Import : 取得 AppState.activityLock\n（與開啟搶答等階段切換互斥）
   Import -> Phase : currentPhase()
   alt 等待鎖期間已開啟搶答

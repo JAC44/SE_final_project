@@ -52,6 +52,15 @@
 
 ## 辨識結果
 
+### ParseResult（`GuidedNotesParser.parse()` 的回傳值）
+
+| 欄位 | 型別 | 說明 |
+|------|------|------|
+| `questions` | `list[Question]` | 1～200 題，依出現順序 |
+| `layouts` | `list[SheetLayout]` | 有題目的工作表版面 |
+
+解析失敗時不回傳 `ParseResult`，而是拋出 `ImportError`（`NO_QUESTIONS_FOUND` 或 `CONTENT_MISMATCH`）。
+
 ### SheetLayout
 
 | 欄位 | 型別 | 說明 |

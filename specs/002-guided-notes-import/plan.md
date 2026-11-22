@@ -70,7 +70,7 @@
 | 階段同步用戶端（新增 `questions_updated`） | `frontend/src/sync/PhaseSyncClient.ts`、`frontend/src/session/SessionProvider.tsx` |
 | HTTP API（`/api/questions`） | `backend/app/api/routers/questions.py` |
 | GuidedNotesImportService、ServiceAccountInfo | `backend/app/services/guided_notes_import.py` |
-| GuidedNotesParser、SheetLayout | `backend/app/services/guided_notes_parser.py`（純函式，不 import 任何 I/O 模組） |
+| GuidedNotesParser、ParseResult、SheetLayout | `backend/app/services/guided_notes_parser.py`（純函式 `parse(snapshot) -> ParseResult(questions, layouts)`，不 import 任何 I/O 模組；`SheetLayout` 定義於 `domain/question.py`） |
 | Question、AnswerCell、GuidedNotesImport、ImportSummary | `backend/app/domain/question.py` |
 | SpreadsheetRef、SpreadsheetSnapshot、SheetGrid、GridRange、`normalize_cell`、`to_a1` | `backend/app/domain/spreadsheet.py` |
 | ImportError、ImportErrorCode | `backend/app/domain/import_error.py`（API 層轉成 `AppError`） |

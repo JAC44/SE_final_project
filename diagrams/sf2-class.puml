@@ -116,7 +116,7 @@ class SheetLayout <<工作表版面>> {
 }
 
 class GuidedNotesParser <<題號與作答格動態辨識>> {
-  +parse(snapshot: SpreadsheetSnapshot): List<Question>
+  +parse(snapshot: SpreadsheetSnapshot): ParseResult
   -detectLayout(sheet: SheetGrid): SheetLayout [0..1]
   -findQuestionCells(sheet, layout): List<題號格>
   -questionRowRange(題號格, 下一題號格): 列範圍
@@ -139,6 +139,11 @@ note right of GuidedNotesParser
   題號重複（以題號數值判斷）、題號欄有無法辨識的內容、作答格跨越兩題、超過 200 題）
   純函式：不做任何 I/O，不依賴 SheetsGateway
 end note
+
+class ParseResult <<解析結果>> {
+  +questions: List<Question>
+  +layouts: List<SheetLayout>
+}
 
 class Question <<題目（簡答）>> {
   +number: String
@@ -266,6 +271,9 @@ SpreadsheetSnapshot "1" *-- "*" SheetGrid
 SheetGrid "1" *-- "*" GridRange
 GuidedNotesImport o-- SheetLayout
 GuidedNotesParser ..> SpreadsheetSnapshot : 讀取
+GuidedNotesParser ..> ParseResult : 回傳
+ParseResult *-- "1..200" Question
+ParseResult *-- "1..*" SheetLayout
 GuidedNotesParser ..> SheetLayout : 建立（每個工作表）
 GuidedNotesParser ..> Question : 建立
 Question "1" *-- "1..*" AnswerCell
