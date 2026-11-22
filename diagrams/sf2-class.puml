@@ -43,43 +43,68 @@ class SpreadsheetSnapshot <<試算表內容快照>> {
 class SheetGrid <<工作表內容>> {
   +name: String
   +index: int
-  +cells: 二維儲存格顯示值
-  +merges: List<CellRange>
+  +values: 不規則二維陣列（str | number）
+  +merges: List<GridRange>
+  +cell(r, c): String
+  +mergeAt(r, c): GridRange [0..1]
+  +lastRow(): int
 }
 
-class CellRange <<合併範圍>> {
+note bottom of SheetGrid
+  與 Sheets API 一致：每列尾端空白省略、
+  中間空白列為 []、尾端空白列整列省略；
+  值可能是字串或數字（1、1.0），經 normalizeCell 統一
+end note
+
+class GridRange <<合併範圍>> {
   +startRow: int
   +endRow: int
   +startCol: int
   +endCol: int
-  +topLeft(): String
 }
 
+note bottom of GridRange
+  0 起算、結束不含
+  （對應 startRowIndex／endRowIndex…）
+end note
+
 class ServiceAccountConfig <<服務帳戶設定>> {
-  +keyPath: String [0..1]
+  +configured: bool
   +email: String [0..1]
-  +isConfigured(): bool
+  +problem: String [0..1]
+  -credentials
   {static} +fromEnv(): ServiceAccountConfig
 }
 
 note bottom of ServiceAccountConfig
-  金鑰檔路徑由環境變數指定，
-  金鑰內容不進 repo、不出現在訊息中；
+  金鑰檔路徑由環境變數 GOOGLE_APPLICATION_CREDENTIALS 指定，
+  金鑰內容不進 repo、不出現在回應／日誌中；
   未設定／檔案不存在／無效 → KEY_NOT_CONFIGURED
 end note
 
-class SheetsGateway <<試算表閘道>> {
-  +serviceAccountEmail(): String
+interface SheetsGateway <<試算表閘道（Protocol）>> {
+  +serviceAccountEmail(): String [0..1]
   +fetchSnapshot(ref: SpreadsheetRef): SpreadsheetSnapshot
   +ensureEditable(ref: SpreadsheetRef): void
 }
 
+class GoogleSheetsGateway <<真實版>> {
+  +fetchSnapshot(): Sheets spreadsheets.get（merges）\n＋ values.batchGet（FORMATTED_VALUE）
+  +ensureEditable(): Drive files.get（capabilities.canEdit、mimeType）
+}
+
+class FakeSheetsGateway <<測試用假版（tests/fakes）>> {
+  {static} +fromXlsx(path, numbers): FakeSheetsGateway
+  {static} +fromRows(title, sheets): FakeSheetsGateway
+  +failOnFetch / canEdit / raiseUnexpected / gate
+}
+
 note right of SheetsGateway
-  唯一直接呼叫 Google Sheets API 的類別
-  （子功能 5 寫回也經由此類別）；
-  讀取顯示值與合併儲存格資訊。
+  唯一接觸 Google API 的介面（子功能 5 寫回也經由此介面）；
+  方法為同步，由匯入服務在執行緒中呼叫。
   錯誤對應：SPREADSHEET_NOT_FOUND、NOT_A_SPREADSHEET、
-  NO_ACCESS、EDIT_PERMISSION_REQUIRED、SHEETS_UNAVAILABLE
+  NO_ACCESS、EDIT_PERMISSION_REQUIRED、SHEETS_UNAVAILABLE、
+  KEY_NOT_CONFIGURED
 end note
 
 class SheetLayout <<工作表版面>> {
@@ -101,7 +126,8 @@ class GuidedNotesParser <<題號與作答格動態辨識>> {
 note right of GuidedNotesParser
   只依表頭文字與表單結構辨識，不寫死任何儲存格、列、欄或工作表名稱：
   1. 表頭列：同列有「題號類」與「作答類」表頭格 → 題號欄、作答欄
-     （表頭格 ≤ 10 字；不分大小寫與全半形；關鍵字用「包含」比對，
+     （表頭格不超過 10 字；不分大小寫與全半形；中文關鍵字用「包含」比對，
+      英文關鍵字 No／Question No／Answer／Ans／Response 以單字比對（Notes 不符），
       單字元 Q／答／# 須完全相等；合併表頭取最左欄；表頭以上的列略過）
   2. 備援：題號欄＝出現題號格的最左欄；作答欄＝題號區域最右側有內容或合併的欄
   3. 題號格：只在題號欄辨識；1、1.、1、、1)、(1)、（1）、Q1、Q.1、Q 1、
@@ -110,12 +136,15 @@ note right of GuidedNotesParser
      排除分隔列（橫向合併跨多欄且無內容）與空白列
   5. 作答格：範圍內作答欄的每個儲存格（合併取左上角），不依內容判斷
   錯誤：NO_QUESTIONS_FOUND、CONTENT_MISMATCH（題目沒有作答格、
-  題號重複、題號欄有無法辨識的內容、作答格跨越兩題、超過 200 題）
+  題號重複（以題號數值判斷）、題號欄有無法辨識的內容、作答格跨越兩題、超過 200 題）
+  純函式：不做任何 I/O，不依賴 SheetsGateway
 end note
 
 class Question <<題目（簡答）>> {
   +number: String
+  +numberValue: int
   +order: int
+  +sheetName: String
   +numberCell: String
   +answerCells: List<AnswerCell>
 }
@@ -135,6 +164,7 @@ class GuidedNotesImport <<匯入結果>> {
   +spreadsheetId: String
   +title: String
   +questions: List<Question>
+  +layouts: List<SheetLayout>
   +importedAt: DateTime
 }
 
@@ -179,8 +209,8 @@ note right of GuidedNotesImportService
      否則設為 true，並保證在結束時（成功、ImportError、
      非預期例外）一律重設為 false
   1. 前置確認「準備中」（不持鎖）
-  2. 解析連結 → 讀取快照 → 確認編輯權限 → 解析題目
-     （網路讀取期間不持有 activityLock）
+  2. 確認金鑰 → 解析連結 → 讀取快照 → 確認編輯權限 → 解析題目
+     （Google 呼叫在執行緒中執行；網路讀取期間不持有 activityLock）
   3. 取得 AppState.activityLock，
      再次確認「準備中」後 replace，釋放鎖
   4. 通知所有老師分頁題號清單已更新
@@ -228,10 +258,13 @@ GuidedNotesImportService --> PhaseBroadcaster : 只通知老師連線
 GuidedNotesImportService ..> ImportError : 拋出
 GuidedNotesImportService ..> ServiceAccountInfo : 建立
 
-SheetsGateway --> ServiceAccountConfig
+GoogleSheetsGateway ..|> SheetsGateway
+FakeSheetsGateway ..|> SheetsGateway
+GoogleSheetsGateway --> ServiceAccountConfig
 SheetsGateway ..> SpreadsheetSnapshot : 建立
 SpreadsheetSnapshot "1" *-- "*" SheetGrid
-SheetGrid "1" *-- "*" CellRange
+SheetGrid "1" *-- "*" GridRange
+GuidedNotesImport o-- SheetLayout
 GuidedNotesParser ..> SpreadsheetSnapshot : 讀取
 GuidedNotesParser ..> SheetLayout : 建立（每個工作表）
 GuidedNotesParser ..> Question : 建立

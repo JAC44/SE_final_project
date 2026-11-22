@@ -15,21 +15,22 @@ participant "SheetsGateway" as GW
 participant "GuidedNotesParser" as Parser
 participant "QuestionBank" as Bank
 participant "PhaseBroadcaster" as BC
-participant "Google Sheets API" as Google
+participant "Google Sheets API v4" as Google
+participant "Google Drive API v3" as Drive
 
 == 1. 開啟匯入畫面：顯示服務帳戶 email ==
 T -> TUI : 開啟題目匯入畫面
-TUI -> API : 取得服務帳戶資訊(sessionId)
+TUI -> API : GET /api/questions/import-status
 API -> API : require_teacher（非老師回 403）
 API -> Import : serviceAccountInfo()
-alt 金鑰已設定且可讀取
+alt 金鑰已設定且可讀取（啟動時由 ServiceAccountConfig.fromEnv 載入）
   Import --> API : configured=true, email
-  API --> TUI : email + 目前匯入摘要（若有）
+  API --> TUI : 200：email + 目前匯入摘要（若有）
   TUI --> T : 顯示 email、「複製」按鈕與分享說明
 else 未設定／檔案不存在／金鑰無效
-  Import --> API : configured=false, 設定方式說明
-  API --> TUI : KEY_NOT_CONFIGURED
-  TUI --> T : 「尚未設定服務帳戶金鑰，無法匯入」，匯入按鈕停用
+  Import --> API : configured=false, setupHint（含原因，不含金鑰內容）
+  API --> TUI : 200：configured=false
+  TUI --> T : 「尚未設定服務帳戶金鑰，無法匯入」與設定方式，匯入按鈕停用
 end
 
 == 2. 匯入（成功） ==
@@ -48,24 +49,26 @@ alt 不是「準備中」
   Import --> API : PHASE_LOCKED
   API --> TUI : 「只有在『準備中』才能匯入題目」
 else 準備中
-  Import -> Import : SpreadsheetRef.parse(input)
-  Import -> GW : fetchSnapshot(ref)
-  GW -> Google : 讀取試算表中繼資料、各工作表顯示值與合併儲存格\n（服務帳戶身分）
-  Google --> GW : 試算表名稱、工作表、儲存格內容、合併範圍
+  Import -> Import : 確認金鑰已設定 → SpreadsheetRef.parse(input)
+  Import -> GW : fetchSnapshot(ref)（在執行緒中執行，不持鎖）
+  GW -> Google : spreadsheets.get\n（標題、工作表屬性、merges）
+  Google --> GW : 試算表名稱、工作表、合併範圍（0 起算、結束不含）
+  GW -> Google : spreadsheets.values.batchGet\n（所有工作表，FORMATTED_VALUE）
+  Google --> GW : 各工作表 values（尾端空白省略）
   GW --> Import : SpreadsheetSnapshot
-  Import -> GW : ensureEditable(ref)
-  GW -> Google : 確認服務帳戶具編輯權限
-  Google --> GW : 可編輯
+  Import -> GW : ensureEditable(ref)（在執行緒中執行）
+  GW -> Drive : files.get(fields=mimeType, capabilities.canEdit)
+  Drive --> GW : Google 試算表、canEdit = true
   Import -> Parser : parse(snapshot)
   loop 每個工作表
-    Parser -> Parser : detectLayout：找表頭列（題號類＋作答類文字）\n→ 題號欄、作答欄；找不到 → 備援規則
-    Parser -> Parser : findQuestionCells：題號欄中的 1／1.／Q1／第1題\n（可縱向合併）
+    Parser -> Parser : detectLayout：找表頭列（題號類＋作答類表頭格，\n中文包含、英文以單字比對）→ 題號欄、作答欄；找不到 → 備援規則
+    Parser -> Parser : findQuestionCells：題號欄中的 1／1.／Q1／第1題／第一題…\n（值可能是字串或數字，先 normalizeCell；可縱向合併）
     loop 每個題號格
       Parser -> Parser : questionRowRange：到下一題號之前，\n排除分隔列與空白列
       Parser -> Parser : answerCellsIn：範圍內作答欄每個儲存格\n（合併取左上角，不看內容）
     end
   end
-  Parser -> Parser : 檢查題號唯一、每題 ≥ 1 個作答格、\n作答格不跨題、題數 ≤ 200
+  Parser -> Parser : 檢查題號唯一、每題至少 1 個作答格、\n作答格不跨題、題數不超過 200
   Parser --> Import : List<Question>（題號、順序、作答格清單）
   Import -> Import : 取得 AppState.activityLock\n（與開啟搶答等階段切換互斥）
   Import -> Phase : currentPhase()
@@ -97,20 +100,20 @@ API -> Import : importFrom(input)
 alt 連結格式不正確
   Import --> API : INVALID_LINK（附可接受格式）
 else 試算表不存在
-  GW -> Google : 讀取
-  Google --> GW : 不存在
+  GW -> Google : spreadsheets.get
+  Google --> GW : 404
   Import --> API : SPREADSHEET_NOT_FOUND
 else 雲端硬碟中未轉換的檔案（例如 .xlsx）
-  GW -> Google : 讀取
-  Google --> GW : 不支援此文件類型
+  GW -> Google : spreadsheets.get
+  Google --> GW : 400 FAILED_PRECONDITION（不支援此文件）
   Import --> API : NOT_A_SPREADSHEET（附轉換方式）
 else 未分享給服務帳戶
-  GW -> Google : 讀取
-  Google --> GW : 無權限
+  GW -> Google : spreadsheets.get
+  Google --> GW : 403 PERMISSION_DENIED
   Import --> API : NO_ACCESS（附服務帳戶 email）
 else 只有檢視權限
-  GW -> Google : 確認編輯權限
-  Google --> GW : 僅可檢視
+  GW -> Drive : files.get(capabilities.canEdit)
+  Drive --> GW : canEdit = false
   Import --> API : EDIT_PERMISSION_REQUIRED（附服務帳戶 email）
 else 找不到任何題號
   Parser --> Import : 無題號
@@ -119,9 +122,9 @@ else 題目沒有作答格／題號重複／題號欄有無法辨識的內容／
   Parser --> Import : 問題清單
   Import --> API : CONTENT_MISMATCH（列出題號或儲存格與原因）
 else 網路中斷或 Google 暫時無法使用
-  GW -> Google : 讀取
-  Google --> GW : 逾時／服務錯誤
-  Import --> API : SHEETS_UNAVAILABLE
+  GW -> Google : 讀取（逾時 15 秒）
+  Google --> GW : 逾時／429／5xx／API 未啟用
+  Import --> API : SHEETS_UNAVAILABLE（不轉傳 Google 原始訊息）
 else 金鑰未設定
   Import --> API : KEY_NOT_CONFIGURED（附設定方式）
 end

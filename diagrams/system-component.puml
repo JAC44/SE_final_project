@@ -61,8 +61,9 @@ node "本機檔案（不進 repo）" {
 }
 
 cloud "Google（外部系統）" {
-  [Google Sheets API] as SheetsApi
-  [Guided Notes 試算表\n（分享給服務帳戶，編輯權限）] as Sheet
+  [Google Sheets API v4\n（讀取值與合併範圍；子功能 5 寫回）] as SheetsApi
+  [Google Drive API v3\n（確認編輯權限與檔案類型）] as DriveApi
+  [Guided Notes 試算表\n（原生 Google 試算表，\n分享給服務帳戶，編輯權限）] as Sheet
 }
 
 Teacher --> TeacherUI
@@ -104,9 +105,11 @@ NotesReader --> Detector : 解析題號與作答格
 NotesReader --> QBank : 全部成功才整批取代
 NotesReader ..> Phase : 確認「準備中」（共用鎖內）
 NotesReader --> Broadcaster : 通知老師題號清單更新
-Gateway --> KeyFile : 載入服務帳戶憑證
-Gateway --> SheetsApi : HTTPS
+Gateway --> KeyFile : 載入服務帳戶憑證\n（GOOGLE_APPLICATION_CREDENTIALS）
+Gateway --> SheetsApi : HTTPS（執行緒中呼叫，逾時 15 秒）
+Gateway --> DriveApi : HTTPS（files.get 中繼資料）
 SheetsApi --> Sheet
+DriveApi --> Sheet
 Submit ..> Phase : 僅搶答中可提交
 Submit --> Submissions
 Judge --> Submissions
