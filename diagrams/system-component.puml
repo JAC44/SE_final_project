@@ -39,6 +39,7 @@ node "本機伺服器" {
   package "子功能 2：Guided Notes 匯入" as SF2 {
     [匯入服務\nGuidedNotesImportService] as NotesReader
     [試算表閘道\nSheetsGateway\n（服務帳戶身分）] as Gateway
+    [服務帳戶設定\nServiceAccountConfig\n（啟動時載入，金鑰不外洩）] as SaConfig
     [題號與作答格動態辨識\nGuidedNotesParser] as Detector
     [題庫\nQuestionBank\n（實作 QuestionCountProvider）] as QBank
   }
@@ -77,6 +78,7 @@ SJoin ..> SessionProv : 建立學生身分
 SessionProv --> SyncClient : 持有（全頁唯一一個）
 TConsole ..> SessionProv : 訂閱階段
 SActivity ..> SessionProv : 訂閱階段
+TImport ..> SessionProv : 訂閱題號清單\n（questions_updated，只有老師）
 
 HttpApi --> Auth
 HttpApi --> Groups
@@ -97,7 +99,7 @@ Groups ..> Phase : 檢查「準備中」（鎖內）
 Phase --> Broadcaster
 Broadcaster --> Sessions
 Broadcaster ..> Groups : 取得各組成員數
-Broadcaster --> RtChannel : 推送階段變更
+Broadcaster --> RtChannel : 推送階段變更；\n題號清單更新（questions_updated，只送老師）
 Phase ..> QBank : 查詢題目數（開啟條件，\n經 QuestionCountProvider 介面）
 
 NotesReader --> Gateway : 讀取試算表內容／確認編輯權限
@@ -105,7 +107,9 @@ NotesReader --> Detector : 解析題號與作答格
 NotesReader --> QBank : 全部成功才整批取代
 NotesReader ..> Phase : 確認「準備中」（共用鎖內）
 NotesReader --> Broadcaster : 通知老師題號清單更新
-Gateway --> KeyFile : 載入服務帳戶憑證\n（GOOGLE_APPLICATION_CREDENTIALS）
+Gateway --> SaConfig : 取得憑證與 email
+NotesReader --> SaConfig : 金鑰是否已設定（未設定 → KEY_NOT_CONFIGURED）
+SaConfig --> KeyFile : 啟動時載入服務帳戶憑證\n（GOOGLE_APPLICATION_CREDENTIALS）
 Gateway --> SheetsApi : HTTPS（執行緒中呼叫，逾時 15 秒）
 Gateway --> DriveApi : HTTPS（files.get 中繼資料）
 SheetsApi --> Sheet
@@ -130,7 +134,7 @@ note bottom of SF1
 end note
 
 note bottom of SF2
-  子功能 2：本次範圍
+  子功能 2：已完成
   子功能 3–5 套件為後續預留
 end note
 @enduml

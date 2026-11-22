@@ -1,6 +1,11 @@
-import { useEffect, useState, type FormEvent } from "react";
+import { useEffect, useRef, useState, type FormEvent } from "react";
 import { ApiError, apiFetch } from "../../api/http";
-import type { ImportStatus, ImportSummary, LayoutSummary } from "../../api/types";
+import type {
+  ImportStatus,
+  ImportSummary,
+  LayoutSummary,
+  ServiceAccountInfo,
+} from "../../api/types";
 import { useSession } from "../../session/SessionProvider";
 import { ErrorMessage } from "../../shared/components/ErrorMessage";
 
@@ -31,19 +36,31 @@ function describeLayout(layout: LayoutSummary): string {
   return `${layout.sheetName}：${header}、題號欄 ${layout.numberColumn}、作答欄 ${layout.answerColumn}、辨識方式：${DETECTED_BY_LABELS[layout.detectedBy]}`;
 }
 
+export const LOCKED_REASON = "只有在「準備中」才能匯入題目";
+const COPIED = "已複製";
+const COPY_FAILED = "無法自動複製，已選取 email，請按 Ctrl+C 複製";
+
 export function QuestionImportPanel() {
-  const { token, questions, setQuestions } = useSession();
+  const { token, phase, questions, setQuestions } = useSession();
   const [source, setSource] = useState("");
   const [busy, setBusy] = useState(false);
   const [failure, setFailure] = useState<ImportFailure | null>(null);
+  const [account, setAccount] = useState<ServiceAccountInfo | null>(null);
+  const [copyMessage, setCopyMessage] = useState<string | null>(null);
+  const emailRef = useRef<HTMLElement | null>(null);
 
-  // 進入畫面時取得目前題庫；之後由 questions_updated 推送更新
+  const locked = phase !== null && phase !== "PREPARING";
+  const unconfigured = account !== null && !account.configured;
+
+  // 進入畫面時取得服務帳戶資訊與目前題庫；之後由 questions_updated 推送更新
   useEffect(() => {
     if (!token) return;
     let cancelled = false;
     apiFetch<ImportStatus>("/api/questions/import-status", { token })
       .then((status) => {
-        if (!cancelled) setQuestions(status.current);
+        if (cancelled) return;
+        setAccount(status.serviceAccount);
+        setQuestions(status.current);
       })
       .catch(() => {
         /* 取不到目前題庫不影響匯入；錯誤在匯入時顯示 */
@@ -53,9 +70,31 @@ export function QuestionImportPanel() {
     };
   }, [token, setQuestions]);
 
+  function selectEmail() {
+    const el = emailRef.current;
+    const selection = window.getSelection();
+    if (!el || !selection) return;
+    const range = document.createRange();
+    range.selectNodeContents(el);
+    selection.removeAllRanges();
+    selection.addRange(range);
+  }
+
+  async function copyEmail() {
+    if (!account?.email) return;
+    try {
+      await navigator.clipboard.writeText(account.email);
+      setCopyMessage(COPIED);
+    } catch {
+      // 沒有剪貼簿權限或 API：選取文字讓老師手動複製
+      selectEmail();
+      setCopyMessage(COPY_FAILED);
+    }
+  }
+
   async function submit(e: FormEvent) {
     e.preventDefault();
-    if (busy) return;
+    if (busy || locked || unconfigured) return;
     setBusy(true);
     setFailure(null);
     try {
@@ -75,6 +114,19 @@ export function QuestionImportPanel() {
   return (
     <section aria-label="題目匯入">
       <h2>匯入題目</h2>
+      {account?.configured && account.email && (
+        <div aria-label="服務帳戶">
+          <p>
+            服務帳戶 email：<code ref={emailRef}>{account.email}</code>{" "}
+            <button type="button" onClick={copyEmail}>
+              複製
+            </button>{" "}
+            {copyMessage && <span role="status">{copyMessage}</span>}
+          </p>
+          <p>{account.setupHint}</p>
+        </div>
+      )}
+      {unconfigured && <p aria-label="服務帳戶未設定">{account.setupHint}</p>}
       <form onSubmit={submit}>
         <label>
           試算表連結或 ID
@@ -85,9 +137,10 @@ export function QuestionImportPanel() {
             disabled={busy}
           />
         </label>
-        <button type="submit" disabled={busy}>
+        <button type="submit" disabled={busy || locked || unconfigured}>
           {busy ? "匯入中…" : "匯入"}
         </button>
+        {locked && <p>{LOCKED_REASON}</p>}
       </form>
 
       {failure && (

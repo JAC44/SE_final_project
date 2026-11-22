@@ -25,8 +25,8 @@ API -> API : require_teacher（非老師回 403）
 API -> Import : serviceAccountInfo()
 alt 金鑰已設定且可讀取（啟動時由 ServiceAccountConfig.fromEnv 載入）
   Import --> API : configured=true, email
-  API --> TUI : 200：email + 目前匯入摘要（若有）
-  TUI --> T : 顯示 email、「複製」按鈕與分享說明
+  API --> TUI : 200：serviceAccount（email、setupHint）+ current（目前匯入摘要，若有）\n+ importInProgress
+  TUI --> T : 顯示 email、「複製」按鈕與分享說明\n（複製失敗或瀏覽器不支援剪貼簿時改為選取 email 文字）
 else 未設定／檔案不存在／金鑰無效
   Import --> API : configured=false, setupHint（含原因，不含金鑰內容）
   API --> TUI : 200：configured=false
@@ -35,7 +35,7 @@ end
 
 == 2. 匯入（成功） ==
 T -> TUI : 貼上連結或 ID，按「匯入」
-TUI -> TUI : 按鈕停用（避免重複送出）
+TUI -> TUI : 按鈕停用（避免重複送出；階段非「準備中」或金鑰未設定時按鈕本來就停用）
 TUI -> API : 匯入要求(sessionId, input)
 API -> API : require_teacher
 API -> Import : importFrom(input)
@@ -90,8 +90,9 @@ else 準備中
     TUI --> T : 顯示題號清單與作答格數（「辨識細節」預設收合，\n展開可看作答格位置與題號欄／作答欄／表頭列），按鈕恢復可用
   end
 end
-Import -> Import : finally：importInProgress = false\n（成功、ImportError、非預期例外皆執行）
+Import -> Import : finally：importInProgress = false\n（成功、ImportError、非預期例外、取消皆執行）
 end
+note over Import, API : 非預期例外（不是 ImportError）：API 層回 500 INTERNAL_ERROR\n「匯入時發生未預期的錯誤，請稍後再試」，日誌只記錄例外類型，不記錄內容
 
 == 3. 匯入失敗（全有或全無，題庫維持原狀） ==
 T -> TUI : 送出有問題的連結或試算表
@@ -107,6 +108,7 @@ else 雲端硬碟中未轉換的檔案（例如 .xlsx）
   GW -> Google : spreadsheets.get
   Google --> GW : 400 FAILED_PRECONDITION（不支援此文件）
   Import --> API : NOT_A_SPREADSHEET（附轉換方式）
+  note right of GW : 另一個來源：ensureEditable 的 Drive files.get\n回傳 mimeType 不是 Google 試算表，同樣是 NOT_A_SPREADSHEET
 else 未分享給服務帳戶
   GW -> Google : spreadsheets.get
   Google --> GW : 403 PERMISSION_DENIED
@@ -128,7 +130,7 @@ else 網路中斷或 Google 暫時無法使用
 else 金鑰未設定
   Import --> API : KEY_NOT_CONFIGURED（附設定方式）
 end
-note over Import, Bank : 失敗時從未呼叫 replace，題庫與題數保持匯入前的狀態；\nimportInProgress 一律在 finally 重設為 false，下一次匯入可正常執行
+note over Import, Bank : 檢查順序：IMPORT_IN_PROGRESS → PHASE_LOCKED（前置）→ KEY_NOT_CONFIGURED → INVALID_LINK →\nGoogle 讀取與權限錯誤 → 解析錯誤 → PHASE_LOCKED（取得 activityLock 後再確認）\n失敗時從未呼叫 replace，題庫與題數保持匯入前的狀態；\nimportInProgress 一律在 finally 重設為 false，下一次匯入可正常執行
 API --> TUI : 各類錯誤的訊息（彼此可區分）
 TUI --> T : 顯示錯誤，題號清單不變
 

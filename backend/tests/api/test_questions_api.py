@@ -38,7 +38,7 @@ def test_summary_has_no_spreadsheet_id_or_credentials(client, make_teacher_sessi
     r = client.post("/api/questions/import", json={"source": LINK}, headers=teacher(make_teacher_session))
     text = r.text
     assert SPREADSHEET_ID not in text
-    assert "private_key" not in text
+    assert "private" not in text.lower()  # 金鑰欄位；完整洩漏檢查見 test_no_secrets_leak.py
 
 
 def test_accepts_bare_spreadsheet_id(client, make_teacher_session):

@@ -15,6 +15,7 @@ package "子功能 1（沿用）" #F5F5F5 {
   }
   class AppState <<活動狀態儲存>> {
     +questionBank: QuestionBank
+    +questionCountProvider: QuestionCountProvider
     +importService: GuidedNotesImportService
     +activityLock: asyncio.Lock
   }
@@ -73,7 +74,8 @@ class ServiceAccountConfig <<服務帳戶設定>> {
   +email: String [0..1]
   +problem: String [0..1]
   -credentials
-  {static} +fromEnv(): ServiceAccountConfig
+  {static} +fromEnv(env): ServiceAccountConfig
+  +getCredentials(): 憑證物件 [0..1]（只給 GoogleSheetsGateway）
 }
 
 note bottom of ServiceAccountConfig
@@ -89,14 +91,20 @@ interface SheetsGateway <<試算表閘道（Protocol）>> {
 }
 
 class GoogleSheetsGateway <<真實版>> {
+  +serviceAccountEmail(): String [0..1]
   +fetchSnapshot(): Sheets spreadsheets.get（merges）\n＋ values.batchGet（FORMATTED_VALUE）
   +ensureEditable(): Drive files.get（capabilities.canEdit、mimeType）
+  -buildServices(): 每次呼叫建立新的 Sheets／Drive service
+  -mapHttpError(): Google 錯誤 → ImportError（固定訊息）
 }
 
 class FakeSheetsGateway <<測試用假版（tests/fakes）>> {
   {static} +fromXlsx(path, numbers): FakeSheetsGateway
   {static} +fromRows(title, sheets): FakeSheetsGateway
-  +failOnFetch / canEdit / raiseUnexpected / gate
+  +email / failOnFetch / failOnEditCheck / canEdit
+  +raiseUnexpected / gate: threading.Event
+  +started: threading.Event
+  +calls: List<(方法, 參數)>
 }
 
 note right of SheetsGateway
@@ -115,12 +123,14 @@ class SheetLayout <<工作表版面>> {
   +detectedBy: HEADER | FALLBACK
 }
 
-class GuidedNotesParser <<題號與作答格動態辨識>> {
+class GuidedNotesParser <<題號與作答格動態辨識（模組函式 parse + 內部 SheetParser）>> {
   +parse(snapshot: SpreadsheetSnapshot): ParseResult
-  -detectLayout(sheet: SheetGrid): SheetLayout [0..1]
-  -findQuestionCells(sheet, layout): List<題號格>
-  -questionRowRange(題號格, 下一題號格): 列範圍
-  -answerCellsIn(sheet, layout, 列範圍): List<AnswerCell>
+  +parseNumber(text: String): int [0..1]
+  +classifyHeader(text: String): number | answer [0..1]
+  -findHeader(): (表頭列, 題號欄, 作答欄) [0..1]
+  -findFallback(): (起始列, 題號欄, 作答欄) [0..1]
+  -rowKind(r, 題號欄): CONTENT | BLANK | SEPARATOR
+  -answerCells(題號格, 涵蓋範圍): List<AnswerCell>
 }
 
 note right of GuidedNotesParser
@@ -128,13 +138,17 @@ note right of GuidedNotesParser
   1. 表頭列：同列有「題號類」與「作答類」表頭格 → 題號欄、作答欄
      （表頭格不超過 10 字；不分大小寫與全半形；中文關鍵字用「包含」比對，
       英文關鍵字 No／Question No／Answer／Ans／Response 以單字比對（Notes 不符），
-      單字元 Q／答／# 須完全相等；合併表頭取最左欄；表頭以上的列略過）
-  2. 備援：題號欄＝出現題號格的最左欄；作答欄＝題號區域最右側有內容或合併的欄
+      單字元 Q／答／# 須完全相等；同一格同時符合兩類不採用；
+      題號類在左、作答類在右；合併表頭取最左欄；表頭以上的列略過）
+  2. 備援：題號欄＝出現題號格的最左欄（排除橫跨多欄的合併儲存格）；
+     作答欄＝題號區域最右側有內容或合併的欄（橫向合併取最左欄），須在題號欄右側
   3. 題號格：只在題號欄辨識；1、1.、1、、1)、(1)、（1）、Q1、Q.1、Q 1、
      第1題、一、（一）、第一題 等（全形數字視同半形），可縱向合併
   4. 涵蓋範圍：題號格所在列（含縱向合併）到下一題號之前，
-     排除分隔列（橫向合併跨多欄且無內容）與空白列
-  5. 作答格：範圍內作答欄的每個儲存格（合併取左上角），不依內容判斷
+     排除分隔列（橫向合併跨多欄且無內容）與空白列；
+     但位於題號格縱向合併範圍內的列一律屬於該題
+  5. 作答格：範圍內作答欄的每個儲存格（合併取左上角），不依內容判斷；
+     縱向延續略過，被左側合併蓋過的不是作答格
   錯誤：NO_QUESTIONS_FOUND、CONTENT_MISMATCH（題目沒有作答格、
   題號重複（以題號數值判斷）、題號欄有無法辨識的內容、作答格跨越兩題、超過 200 題）
   純函式：不做任何 I/O，不依賴 SheetsGateway
@@ -171,21 +185,37 @@ class GuidedNotesImport <<匯入結果>> {
   +questions: List<Question>
   +layouts: List<SheetLayout>
   +importedAt: DateTime
+  +toSummary(): ImportSummary
 }
 
 class ImportSummary <<匯入摘要（給老師畫面）>> {
   +title: String
   +questionCount: int
   +answerCellCount: int
-  +questions: List<(number, answerCells)>
-  +layouts: List<SheetLayout>
+  +questions: List<QuestionSummary>
+  +layouts: List<LayoutSummary>
   +importedAt: DateTime
+  +toDict(): camelCase 字典（HTTP 與 WebSocket 共用）
+}
+
+class QuestionSummary <<題號摘要>> {
+  +number: String
+  +answerCells: List<String>（工作表!儲存格）
+}
+
+class LayoutSummary <<版面摘要（畫面用）>> {
+  +sheetName: String
+  +headerRow: int [0..1]（1 起算）
+  +numberColumn: String（字母）
+  +answerColumn: String（字母）
+  +detectedBy: HEADER | FALLBACK
 }
 
 note bottom of ImportSummary
   畫面預設只顯示題號與作答格數；
   展開「辨識細節」才顯示 answerCells 位置
-  與各工作表的 layouts（表頭列、題號欄、作答欄、辨識方式）
+  與各工作表的 layouts（表頭列、題號欄、作答欄、辨識方式）；
+  不含試算表 ID、題目敘述或任何憑證資訊
 end note
 
 class QuestionBank <<題庫>> {
@@ -204,9 +234,13 @@ note right of QuestionBank
 end note
 
 class GuidedNotesImportService <<匯入服務>> {
+  +gateway: SheetsGateway
+  +keyProblem: String [0..1]
   -importInProgress: bool
+  +importInProgress(): bool（唯讀，供 import-status 顯示）
   +importFrom(input: String): ImportSummary
   +serviceAccountInfo(): ServiceAccountInfo
+  -requirePreparing(): void
 }
 
 note right of GuidedNotesImportService
@@ -244,9 +278,15 @@ enum ImportErrorCode <<匯入錯誤代碼>> {
 
 class ImportError <<匯入錯誤>> {
   +code: ImportErrorCode
-  +message: String
   +details: List<String>
+  +extra: Map（serviceAccountEmail、setupHint、acceptableFormats、phase）
 }
+
+note right of ImportError
+  訊息文字不在例外內：由 API 層 import_error_to_app_error()
+  依代碼查固定的 HTTP 狀態與訊息表（不轉傳 Google 原始訊息）；
+  非預期例外由 API 層轉成 500 INTERNAL_ERROR（日誌只記例外類型）
+end note
 
 QuestionBank ..|> QuestionCountProvider
 ActivityPhaseManager ..> QuestionCountProvider : 開啟搶答前檢查題目數
@@ -280,6 +320,8 @@ Question "1" *-- "1..*" AnswerCell
 GuidedNotesImport "1" *-- "1..200" Question
 QuestionBank o-- "0..1" GuidedNotesImport
 QuestionBank ..> ImportSummary : 建立
-ImportSummary o-- SheetLayout
+GuidedNotesImport ..> ImportSummary : toSummary()
+ImportSummary *-- "*" QuestionSummary
+ImportSummary *-- "*" LayoutSummary
 ImportError --> ImportErrorCode
 @enduml

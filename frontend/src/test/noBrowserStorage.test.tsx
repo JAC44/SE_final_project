@@ -98,6 +98,85 @@ describe("不使用 Cookie 與瀏覽器儲存（FR-004）", () => {
   });
 });
 
+describe("匯入流程不使用 Cookie 與瀏覽器儲存（T040）", () => {
+  const spies: Array<ReturnType<typeof vi.spyOn>> = [];
+  const indexedDbOpen = vi.fn();
+  const summary = {
+    title: "學習單",
+    questionCount: 1,
+    answerCellCount: 1,
+    questions: [{ number: "1", answerCells: ["學習單!G5"] }],
+    layouts: [{ sheetName: "學習單", headerRow: 4, numberColumn: "B", answerColumn: "G", detectedBy: "HEADER" }],
+    importedAt: "2026-11-23T09:30:00Z",
+  };
+
+  beforeEach(() => {
+    FakeWebSocket.install();
+    spies.push(
+      vi.spyOn(Storage.prototype, "setItem"),
+      vi.spyOn(Storage.prototype, "getItem"),
+      vi.spyOn(Storage.prototype, "removeItem"),
+      vi.spyOn(Document.prototype, "cookie", "get"),
+      vi.spyOn(Document.prototype, "cookie", "set"),
+    );
+    Object.defineProperty(globalThis, "indexedDB", { value: { open: indexedDbOpen }, configurable: true });
+    Object.defineProperty(navigator, "clipboard", {
+      value: { writeText: vi.fn().mockResolvedValue(undefined) },
+      configurable: true,
+    });
+  });
+
+  afterEach(() => {
+    spies.splice(0).forEach((s) => s.mockRestore());
+    indexedDbOpen.mockReset();
+    Reflect.deleteProperty(globalThis, "indexedDB");
+    Reflect.deleteProperty(navigator, "clipboard");
+    FakeWebSocket.restore();
+    vi.unstubAllGlobals();
+  });
+
+  it("匯入、複製 email、展開辨識細節、收到 questions_updated 皆不呼叫儲存 API", async () => {
+    const fetchMock = vi.fn(async (url: string) => {
+      if (url === "/api/auth/teacher/login")
+        return json(200, { sessionToken: "t", role: "teacher", phase: "PREPARING", groups: [] });
+      if (url === "/api/questions/import-status")
+        return json(200, {
+          serviceAccount: { configured: true, email: "a@b.invalid", setupHint: "請分享" },
+          current: null,
+          importInProgress: false,
+        });
+      if (url === "/api/questions/import") return json(200, summary);
+      throw new Error(`未預期的請求：${url}`);
+    });
+    vi.stubGlobal("fetch", fetchMock);
+
+    render(
+      <SessionProvider>
+        <TeacherEntry />
+      </SessionProvider>,
+    );
+    await userEvent.type(screen.getByLabelText("帳號"), "T001");
+    await userEvent.type(screen.getByLabelText("密碼"), "T001");
+    await userEvent.click(screen.getByRole("button", { name: "登入" }));
+    await screen.findByRole("heading", { name: "老師控制台" });
+
+    await userEvent.click(await screen.findByRole("button", { name: "複製" }));
+    await screen.findByText("已複製");
+    await userEvent.type(screen.getByLabelText("試算表連結或 ID"), "abc");
+    await userEvent.click(screen.getByRole("button", { name: /匯入/ }));
+    await screen.findByText("共 1 題、1 個作答格");
+    await userEvent.click(screen.getByText("辨識細節"));
+    act(() => {
+      FakeWebSocket.last.simulateMessage({ type: "questions_updated", summary: { ...summary, title: "新版" } });
+    });
+    expect(screen.getByRole("heading", { name: "新版" })).toBeInTheDocument();
+
+    expect(fetchMock.mock.calls.some(([url]) => url === "/api/questions/import")).toBe(true);
+    for (const spy of spies) expect(spy).not.toHaveBeenCalled();
+    expect(indexedDbOpen).not.toHaveBeenCalled();
+  });
+});
+
 describe("原始碼靜態掃描", () => {
   const srcDir = join(process.cwd(), "src"); // vitest 從 frontend/ 執行
 

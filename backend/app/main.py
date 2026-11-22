@@ -1,4 +1,5 @@
 import asyncio
+import logging
 from contextlib import asynccontextmanager
 
 from fastapi import FastAPI
@@ -9,6 +10,8 @@ from app.errors import register_error_handlers
 from app.integrations.google_sheets import GoogleSheetsGateway
 from app.integrations.service_account import ServiceAccountConfig
 from app.state import AppState
+
+logger = logging.getLogger("app.main")
 
 SWEEP_INTERVAL_SECONDS = 1
 
@@ -23,6 +26,9 @@ async def _sweeper(state: AppState) -> None:
 
 def create_app() -> FastAPI:
     account = ServiceAccountConfig.from_env()
+    if not account.configured:
+        # 只記錄原因類別，不含路徑內容或金鑰內容；系統照常啟動，匯入回 KEY_NOT_CONFIGURED
+        logger.warning("服務帳戶金鑰未設定，題目匯入停用：%s", account.problem)
     state = AppState(GoogleSheetsGateway(account), account.problem)
 
     @asynccontextmanager

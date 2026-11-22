@@ -167,6 +167,160 @@ describe("QuestionImportPanel（US1 成功）", () => {
   });
 });
 
+const EMAIL = "importer@example.iam.gserviceaccount.com";
+
+describe("QuestionImportPanel（US3 服務帳戶 email 與未設定金鑰）", () => {
+  beforeEach(() => FakeWebSocket.install());
+  afterEach(() => {
+    FakeWebSocket.restore();
+    vi.unstubAllGlobals();
+  });
+
+  function stubClipboard(writeText: (text: string) => Promise<void>) {
+    Object.defineProperty(navigator, "clipboard", { value: { writeText }, configurable: true });
+  }
+
+  afterEach(() => {
+    Reflect.deleteProperty(navigator, "clipboard");
+  });
+
+  it("顯示服務帳戶 email 與分享說明", async () => {
+    mockApi({ "GET /api/questions/import-status": () => json(200, STATUS(null)) });
+    setup();
+    expect(await screen.findByText(EMAIL)).toBeInTheDocument();
+    expect(screen.getByText("請分享")).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "複製" })).toBeInTheDocument();
+  });
+
+  it("按「複製」寫入剪貼簿並顯示「已複製」", async () => {
+    const writeText = vi.fn().mockResolvedValue(undefined);
+    stubClipboard(writeText);
+    mockApi({ "GET /api/questions/import-status": () => json(200, STATUS(null)) });
+    setup();
+    await screen.findByText(EMAIL);
+    await userEvent.click(screen.getByRole("button", { name: "複製" }));
+    expect(writeText).toHaveBeenCalledWith(EMAIL);
+    expect(await screen.findByText("已複製")).toBeInTheDocument();
+  });
+
+  it("複製失敗時選取 email 文字，讓老師手動複製", async () => {
+    stubClipboard(vi.fn().mockRejectedValue(new Error("denied")));
+    mockApi({ "GET /api/questions/import-status": () => json(200, STATUS(null)) });
+    setup();
+    await screen.findByText(EMAIL);
+    await userEvent.click(screen.getByRole("button", { name: "複製" }));
+    expect(await screen.findByText(/無法自動複製/)).toBeInTheDocument();
+    expect(screen.queryByText("已複製")).not.toBeInTheDocument();
+    expect(window.getSelection()?.toString()).toBe(EMAIL);
+  });
+
+  it("瀏覽器沒有剪貼簿 API 時同樣改為選取文字", async () => {
+    mockApi({ "GET /api/questions/import-status": () => json(200, STATUS(null)) });
+    setup();
+    await screen.findByText(EMAIL);
+    await userEvent.click(screen.getByRole("button", { name: "複製" }));
+    expect(await screen.findByText(/無法自動複製/)).toBeInTheDocument();
+    expect(window.getSelection()?.toString()).toBe(EMAIL);
+  });
+
+  it("configured:false 時顯示設定說明、匯入按鈕停用，且沒有複製按鈕", async () => {
+    const hint =
+      "尚未設定服務帳戶金鑰，無法匯入。請將金鑰檔放在 repo 以外的位置，設定環境變數 GOOGLE_APPLICATION_CREDENTIALS 為其路徑後重新啟動後端。（原因：金鑰檔不存在）";
+    mockApi({
+      "GET /api/questions/import-status": () =>
+        json(200, {
+          serviceAccount: { configured: false, email: null, setupHint: hint },
+          current: null,
+          importInProgress: false,
+        }),
+    });
+    setup();
+    expect(await screen.findByText(hint)).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: /匯入/ })).toBeDisabled();
+    expect(screen.queryByRole("button", { name: "複製" })).not.toBeInTheDocument();
+  });
+
+  it("未設定金鑰時不會送出匯入要求", async () => {
+    const fetchMock = mockApi({
+      "GET /api/questions/import-status": () =>
+        json(200, {
+          serviceAccount: { configured: false, email: null, setupHint: "尚未設定服務帳戶金鑰，無法匯入。" },
+          current: null,
+          importInProgress: false,
+        }),
+    });
+    setup();
+    await screen.findByText(/尚未設定服務帳戶金鑰/);
+    await userEvent.type(screen.getByLabelText("試算表連結或 ID"), "abc{enter}");
+    expect(fetchMock.mock.calls.some(([, init]) => init?.method === "POST")).toBe(false);
+  });
+});
+
+describe("QuestionImportPanel（US4 階段與同時匯入）", () => {
+  beforeEach(() => FakeWebSocket.install());
+  afterEach(() => {
+    FakeWebSocket.restore();
+    vi.unstubAllGlobals();
+  });
+
+  it.each(["ANSWERING", "ENDED", "RESULT_PUBLISHED"] as const)(
+    "%s 時匯入按鈕停用並顯示原因",
+    async (phase) => {
+      mockApi({ "GET /api/questions/import-status": () => json(200, STATUS(null)) });
+      renderWithSession(<QuestionImportPanel />, { role: "teacher", phase });
+      await screen.findByText(EMAIL);
+      await waitFor(() => expect(screen.getByRole("button", { name: /匯入/ })).toBeDisabled());
+      expect(screen.getByText("只有在「準備中」才能匯入題目")).toBeInTheDocument();
+    },
+  );
+
+  it("準備中不顯示停用原因，按鈕可用", async () => {
+    mockApi({ "GET /api/questions/import-status": () => json(200, STATUS(null)) });
+    setup();
+    await screen.findByText(EMAIL);
+    expect(screen.getByRole("button", { name: /匯入/ })).toBeEnabled();
+    expect(screen.queryByText("只有在「準備中」才能匯入題目")).not.toBeInTheDocument();
+  });
+
+  it("階段變成搶答中時（phase_changed）按鈕立即停用", async () => {
+    mockApi({ "GET /api/questions/import-status": () => json(200, STATUS(null)) });
+    setup();
+    await screen.findByText(EMAIL);
+    act(() => {
+      FakeWebSocket.last.simulateMessage({ type: "phase_changed", phase: "ANSWERING", changedAt: "2026-11-23T10:00:00Z" });
+    });
+    expect(screen.getByRole("button", { name: /匯入/ })).toBeDisabled();
+  });
+
+  it("收到 IMPORT_IN_PROGRESS 顯示「已有匯入正在進行，請稍候」，之後可再試", async () => {
+    let n = 0;
+    mockApi({
+      "GET /api/questions/import-status": () => json(200, STATUS(null)),
+      "POST /api/questions/import": () =>
+        n++ === 0
+          ? json(409, { error: { code: "IMPORT_IN_PROGRESS", message: "已有匯入正在進行，請稍候" } })
+          : json(200, GROUP_SUMMARY),
+    });
+    setup();
+    await submit();
+    expect(await screen.findByRole("alert")).toHaveTextContent("已有匯入正在進行，請稍候");
+    expect(screen.getByRole("button", { name: /匯入/ })).toBeEnabled();
+    await userEvent.click(screen.getByRole("button", { name: /匯入/ }));
+    expect(await screen.findByText("共 4 題、6 個作答格")).toBeInTheDocument();
+  });
+
+  it("PHASE_LOCKED 顯示匯入情境的訊息", async () => {
+    mockApi({
+      "GET /api/questions/import-status": () => json(200, STATUS(null)),
+      "POST /api/questions/import": () =>
+        json(409, { error: { code: "PHASE_LOCKED", message: "只有在「準備中」才能匯入題目", phase: "ANSWERING" } }),
+    });
+    setup();
+    await submit();
+    expect(await screen.findByRole("alert")).toHaveTextContent("只有在「準備中」才能匯入題目");
+  });
+});
+
 describe("QuestionImportPanel（US2 錯誤）", () => {
   beforeEach(() => FakeWebSocket.install());
   afterEach(() => {
@@ -223,7 +377,9 @@ describe("QuestionImportPanel（US2 錯誤）", () => {
     setup();
     await submit();
     await screen.findByRole("alert");
-    expect(screen.getByText("importer@example.iam.gserviceaccount.com")).toBeInTheDocument();
+    // 一個是常駐的服務帳戶區塊，一個是錯誤區塊（「服務帳戶：」開頭）
+    expect(screen.getAllByText("importer@example.iam.gserviceaccount.com")).toHaveLength(2);
+    expect(screen.getByText(/^服務帳戶：/)).toHaveTextContent("importer@example.iam.gserviceaccount.com");
   });
 
   it("沒有 details 與 email 的錯誤不顯示空清單", async () => {

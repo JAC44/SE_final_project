@@ -100,11 +100,11 @@ description: "Task list for 子功能 2 — 老師匯入 Guided Notes 題目"
 
 **Independent Test**: 未設定 `GOOGLE_APPLICATION_CREDENTIALS` 時 `import-status` 回 `configured:false` 與設定說明、匯入回 503 `KEY_NOT_CONFIGURED`，子功能 1 功能正常。
 
-- [ ] T030 [P] [US3] 撰寫 `backend/tests/unit/test_service_account.py`：環境變數未設定、檔案不存在、內容不是有效金鑰、有效金鑰（測試中以 `rsa.newkeys` 動態產生 key 寫入 `tmp_path` 的 JSON，**不進 repo**）四種情況的 `configured`／`email`／`problem`；`repr()` 不含 `private_key`
-- [ ] T031 [P] [US3] 撰寫 `backend/tests/api/test_no_secrets_leak.py`：以 T030 的動態假金鑰建立 app，觸發 `import-status`、成功匯入、每一類匯入錯誤與非預期例外，斷言所有 HTTP 回應、WebSocket 訊息與 `caplog` 日誌都不含金鑰的 `private_key` 內容、`private_key_id` 與 `BEGIN PRIVATE KEY`；另加一個斷言：在預設 fixture 下（未明確設定假金鑰的測試）`os.environ` 中沒有 `GOOGLE_APPLICATION_CREDENTIALS`，且 `ServiceAccountConfig.from_env()` 回傳 `configured=False`，證明測試不會讀到開發機的真實金鑰
-- [ ] T032 [P] [US3] 撰寫 `backend/tests/api/test_key_not_configured.py`：未設定金鑰時 `import-status` 200、`configured:false`、`setupHint` 含原因；`POST import` 503 `KEY_NOT_CONFIGURED` 且含 `setupHint`；老師登入、學生加入、組別管理、階段切換仍正常
-- [ ] T033 [P] [US3] 在 `frontend/src/features/question-import/QuestionImportPanel.test.tsx` 新增：顯示 email 與「複製」（mock `navigator.clipboard.writeText`，成功顯示「已複製」，失敗時選取 email 文字）；`configured:false` 時顯示設定說明且匯入按鈕停用
-- [ ] T034 [US3] 完成 `backend/app/services/guided_notes_import.py` 的 `service_account_info()` 與 `setupHint` 文字、`backend/app/main.py` 啟動時金鑰問題只記錄 `problem`；在 `QuestionImportPanel.tsx` 實作 email 顯示、複製按鈕與未設定狀態，使 T030～T033 通過
+- [X] T030 [P] [US3] 撰寫 `backend/tests/unit/test_service_account.py`：環境變數未設定、檔案不存在、內容不是有效金鑰、有效金鑰（測試中以 `rsa.newkeys` 動態產生 key 寫入 `tmp_path` 的 JSON，**不進 repo**）四種情況的 `configured`／`email`／`problem`；`repr()` 不含 `private_key`
+- [X] T031 [P] [US3] 撰寫 `backend/tests/api/test_no_secrets_leak.py`：以 T030 的動態假金鑰建立 app，觸發 `import-status`、成功匯入、每一類匯入錯誤與非預期例外，斷言所有 HTTP 回應、WebSocket 訊息與 `caplog` 日誌都不含金鑰的 `private_key` 內容、`private_key_id` 與 `BEGIN PRIVATE KEY`；另加一個斷言：在預設 fixture 下（未明確設定假金鑰的測試）`os.environ` 中沒有 `GOOGLE_APPLICATION_CREDENTIALS`，且 `ServiceAccountConfig.from_env()` 回傳 `configured=False`，證明測試不會讀到開發機的真實金鑰
+- [X] T032 [P] [US3] 撰寫 `backend/tests/api/test_key_not_configured.py`：未設定金鑰時 `import-status` 200、`configured:false`、`setupHint` 含原因；`POST import` 503 `KEY_NOT_CONFIGURED` 且含 `setupHint`；老師登入、學生加入、組別管理、階段切換仍正常
+- [X] T033 [P] [US3] 在 `frontend/src/features/question-import/QuestionImportPanel.test.tsx` 新增：顯示 email 與「複製」（mock `navigator.clipboard.writeText`，成功顯示「已複製」，失敗時選取 email 文字）；`configured:false` 時顯示設定說明且匯入按鈕停用
+- [X] T034 [US3] 完成 `backend/app/services/guided_notes_import.py` 的 `service_account_info()` 與 `setupHint` 文字、`backend/app/main.py` 啟動時金鑰問題只記錄 `problem`；在 `QuestionImportPanel.tsx` 實作 email 顯示、複製按鈕與未設定狀態，使 T030～T033 通過
 
 ---
 
@@ -114,21 +114,21 @@ description: "Task list for 子功能 2 — 老師匯入 Guided Notes 題目"
 
 **Independent Test**: 匯入題組版再匯入單題版，題庫只剩 6 題；開啟搶答後匯入回 409 `PHASE_LOCKED`。
 
-- [ ] T035 [P] [US4] 撰寫 `backend/tests/unit/test_import_in_progress_flag.py`：`@pytest.mark.parametrize` 三種結束情況——**成功**、**預期錯誤**（`NO_QUESTIONS_FOUND`）、**非預期例外**（假版 `raise_unexpected=True` 拋 `RuntimeError`）——每種結束後 `_import_in_progress` 為 False，且立刻再匯入**不會**得到 `IMPORT_IN_PROGRESS`；另以 `gate` 讓第一次匯入停在讀取中，第二次（模擬另一個老師分頁經 API）立即得到 409 `IMPORT_IN_PROGRESS`，放行後題庫只反映第一次；API 層非預期例外回 500 `INTERNAL_ERROR` 且旗標已解除
-- [ ] T036 [P] [US4] 撰寫 `backend/tests/unit/test_import_vs_open_answering_race.py`：(a) 匯入以 `gate` 停在讀取中時 `open_answering`（題庫已有舊題目）可立即完成，放行後匯入得到 `PHASE_LOCKED` 且題庫不變；(b) 匯入完成後 `open_answering` 以新題數判斷；(c) 非準備中三個階段匯入皆回 `PHASE_LOCKED`「只有在「準備中」才能匯入題目」；(d) 題組版→單題版重新匯入後不殘留任何舊題目與作答格；(e) 匯入服務與 `ActivityPhaseManager` 使用同一個 `state.activity_lock`
-- [ ] T037 [P] [US4] 在 `frontend/src/features/question-import/QuestionImportPanel.test.tsx` 新增：階段非「準備中」時匯入按鈕停用並顯示原因；收到 `IMPORT_IN_PROGRESS` 顯示「已有匯入正在進行，請稍候」
-- [ ] T038 [US4] 依測試補齊 `backend/app/services/guided_notes_import.py`（若 T035、T036 有失敗）與 `QuestionImportPanel.tsx` 依 `SessionProvider.phase` 停用匯入
+- [X] T035 [P] [US4] 撰寫 `backend/tests/unit/test_import_in_progress_flag.py`：`@pytest.mark.parametrize` 三種結束情況——**成功**、**預期錯誤**（`NO_QUESTIONS_FOUND`）、**非預期例外**（假版 `raise_unexpected=True` 拋 `RuntimeError`）——每種結束後 `_import_in_progress` 為 False，且立刻再匯入**不會**得到 `IMPORT_IN_PROGRESS`；另以 `gate` 讓第一次匯入停在讀取中，第二次（模擬另一個老師分頁經 API）立即得到 409 `IMPORT_IN_PROGRESS`，放行後題庫只反映第一次；API 層非預期例外回 500 `INTERNAL_ERROR` 且旗標已解除
+- [X] T036 [P] [US4] 撰寫 `backend/tests/unit/test_import_vs_open_answering_race.py`：(a) 匯入以 `gate` 停在讀取中時 `open_answering`（題庫已有舊題目）可立即完成，放行後匯入得到 `PHASE_LOCKED` 且題庫不變；(b) 匯入完成後 `open_answering` 以新題數判斷；(c) 非準備中三個階段匯入皆回 `PHASE_LOCKED`「只有在「準備中」才能匯入題目」；(d) 題組版→單題版重新匯入後不殘留任何舊題目與作答格；(e) 匯入服務與 `ActivityPhaseManager` 使用同一個 `state.activity_lock`
+- [X] T037 [P] [US4] 在 `frontend/src/features/question-import/QuestionImportPanel.test.tsx` 新增：階段非「準備中」時匯入按鈕停用並顯示原因；收到 `IMPORT_IN_PROGRESS` 顯示「已有匯入正在進行，請稍候」
+- [X] T038 [US4] 依測試補齊 `backend/app/services/guided_notes_import.py`（若 T035、T036 有失敗）與 `QuestionImportPanel.tsx` 依 `SessionProvider.phase` 停用匯入
 
 ---
 
 ## Phase 7: Polish & Cross-Cutting
 
-- [ ] T039 [P] 更新根目錄 `README.md`：服務帳戶建立與啟用 **Google Sheets API、Google Drive API**、`GOOGLE_APPLICATION_CREDENTIALS` 設定（金鑰放 repo 以外）、**「貼上的連結必須是原生 Google 試算表，不是上傳的 .xlsx（需先另存為 Google 試算表）」**、匯入操作說明
-- [ ] T040 [P] 擴充 `frontend/src/test/noBrowserStorage.test.tsx`：匯入流程（含複製 email、展開辨識細節）同樣不呼叫 Cookie、localStorage、sessionStorage、IndexedDB
-- [ ] T041 執行 `cd backend; uv run pytest` 與 `cd frontend; npm test`、`npm run build`，全部通過（含子功能 1 全部測試）；修正失敗項目
-- [ ] T042 機敏資料檢查：`git log -p` 與工作目錄搜尋 `private_key`、`BEGIN PRIVATE KEY`、`private_key_id` 為 0 筆（測試動態產生的金鑰不得被寫入 repo）；確認 `samples/` 三份 .xlsx 無個資
-- [ ] T043 建立人工驗證**模板** `specs/002-guided-notes-import/manual-verification.md`：依 [quickstart.md](./quickstart.md) §3 列出 7 份試算表的準備檢查欄，§4 的 M1～M13 每列含「操作／預期結果／實際結果／通過或失敗／備註」，頂端留「執行者、日期、後端 commit、使用的服務帳戶 email（可公開）」欄位；**計時欄位**：M2 加「找到並複製 email 的秒數（須 ≤ 60 秒，SC-007）」、M4 與 M6 加「送出到顯示題號清單的秒數（須 ≤ 10 秒，SC-003）」、M4 加「其他老師分頁更新的秒數（須 ≤ 2 秒，FR-020）」；**所有結果與計時欄留空，不代填**
-- [ ] T044 圖表與程式碼一致性驗證（constitution 原則 VIII）：依 [quickstart.md](./quickstart.md) §5 逐項比對 `diagrams/sf2-class.puml`、`diagrams/sf2-sequence.puml`、`diagrams/system-component.puml` 與實作（類別、方法、流程順序、旗標與鎖、Google Sheets／Drive API 相依），結果記錄於 `specs/002-guided-notes-import/diagram-consistency.md`；不一致時修正程式或更新 `.puml` 並執行 `java -jar plantuml.jar "./diagrams/*.puml"` 重新產生 PNG
+- [X] T039 [P] 更新根目錄 `README.md`：服務帳戶建立與啟用 **Google Sheets API、Google Drive API**、`GOOGLE_APPLICATION_CREDENTIALS` 設定（金鑰放 repo 以外）、**「貼上的連結必須是原生 Google 試算表，不是上傳的 .xlsx（需先另存為 Google 試算表）」**、匯入操作說明
+- [X] T040 [P] 擴充 `frontend/src/test/noBrowserStorage.test.tsx`：匯入流程（含複製 email、展開辨識細節）同樣不呼叫 Cookie、localStorage、sessionStorage、IndexedDB
+- [X] T041 執行 `cd backend; uv run pytest` 與 `cd frontend; npm test`、`npm run build`，全部通過（含子功能 1 全部測試）；修正失敗項目
+- [X] T042 機敏資料檢查：`git log -p` 與工作目錄搜尋 `private_key`、`BEGIN PRIVATE KEY`、`private_key_id` 為 0 筆（測試動態產生的金鑰不得被寫入 repo）；確認 `samples/` 三份 .xlsx 無個資
+- [X] T043 建立人工驗證**模板** `specs/002-guided-notes-import/manual-verification.md`：依 [quickstart.md](./quickstart.md) §3 列出 7 份試算表的準備檢查欄，§4 的 M1～M13 每列含「操作／預期結果／實際結果／通過或失敗／備註」，頂端留「執行者、日期、後端 commit、使用的服務帳戶 email（可公開）」欄位；**計時欄位**：M2 加「找到並複製 email 的秒數（須 ≤ 60 秒，SC-007）」、M4 與 M6 加「送出到顯示題號清單的秒數（須 ≤ 10 秒，SC-003）」、M4 加「其他老師分頁更新的秒數（須 ≤ 2 秒，FR-020）」；**所有結果與計時欄留空，不代填**
+- [X] T044 圖表與程式碼一致性驗證（constitution 原則 VIII）：依 [quickstart.md](./quickstart.md) §5 逐項比對 `diagrams/sf2-class.puml`、`diagrams/sf2-sequence.puml`、`diagrams/system-component.puml` 與實作（類別、方法、流程順序、旗標與鎖、Google Sheets／Drive API 相依），結果記錄於 `specs/002-guided-notes-import/diagram-consistency.md`；不一致時修正程式或更新 `.puml` 並執行 `java -jar plantuml.jar "./diagrams/*.puml"` 重新產生 PNG
 - [ ] T045 **【由人執行，不可由 AI 填寫】** 真實 Google 試算表人工驗證（constitution 原則 X）：由組員依 [quickstart.md](./quickstart.md) §1、§3 準備服務帳戶與 7 份試算表，實際操作 §4 的 M1～M13，在 `specs/002-guided-notes-import/manual-verification.md`（T043 的模板）逐列填寫實際結果、通過或失敗、備註與所有計時欄位，並填寫執行者與日期。AI 不得代為操作、推測或填寫任何結果。**此任務完成且全部通過前，不可合併子功能 2 的 PR**
 
 ---
