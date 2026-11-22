@@ -3,11 +3,9 @@ from contextlib import asynccontextmanager
 
 from fastapi import FastAPI
 
-from app import config
 from app.api import ws
 from app.api.routers import activity, auth, groups, students
 from app.errors import register_error_handlers
-from app.services.question_count import build_question_count_provider
 from app.state import AppState
 
 SWEEP_INTERVAL_SECONDS = 1
@@ -22,7 +20,7 @@ async def _sweeper(state: AppState) -> None:
 
 
 def create_app() -> FastAPI:
-    state = AppState(build_question_count_provider(config))
+    state = AppState()
 
     @asynccontextmanager
     async def lifespan(_: FastAPI):

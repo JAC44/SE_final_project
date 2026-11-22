@@ -34,20 +34,6 @@ npm run dev
 
 老師帳號 `T001`、密碼 `T001`。**僅供本機示範使用，不得用於任何實際環境。**
 
-## 示範題目數（`VIBE_DEV_QUESTION_COUNT`）
-
-子功能 2 完成前系統沒有題庫，題目數固定為 0，因此「開啟搶答」會被拒絕（「尚未匯入題目，無法開啟搶答」）。
-要驗證開啟成功的情境，啟動後端前設定這個環境變數（值必須是整數，大於 0 才能開啟）：
-
-```powershell
-cd backend
-$env:VIBE_DEV_QUESTION_COUNT = "3"
-uv run uvicorn app.main:app --host 127.0.0.1 --port 8000
-```
-
-它只是啟動時讀取的環境變數：沒有測試用端點、不寫入任何檔案、不設定時行為與正式系統相同（題目數 0）。
-**子功能 2 完成後會移除此環境變數與 `FixedQuestionCountProvider`**，改由題庫提供題目數。
-
 ## 測試
 
 ```powershell

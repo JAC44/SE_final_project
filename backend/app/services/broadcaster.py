@@ -4,6 +4,7 @@ import asyncio
 from typing import TYPE_CHECKING
 
 from app.domain.activity import PhaseChangeNotice
+from app.domain.question import ImportSummary
 from app.domain.session import ClientSession, KickNotice, SessionStatus, StudentMember
 
 if TYPE_CHECKING:
@@ -44,6 +45,14 @@ class PhaseBroadcaster:
 
     async def broadcast_group_counts(self) -> None:
         message = groups_message(self.state.group_registry.list_with_member_counts())
+        targets = [
+            s for s in self.state.session_registry.teacher_sessions() if s.websocket is not None
+        ]
+        await asyncio.gather(*(self._send(s, message) for s in targets))
+
+    async def broadcast_questions_updated(self, summary: ImportSummary) -> None:
+        """匯入成功後只送老師連線（FR-020）；學生不會收到。"""
+        message = {"type": "questions_updated", "summary": summary.to_dict()}
         targets = [
             s for s in self.state.session_registry.teacher_sessions() if s.websocket is not None
         ]

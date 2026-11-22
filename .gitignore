@@ -4,6 +4,9 @@
 credentials.json
 token.json
 service-account*.json
+*service-account*.json
+*-credentials.json
+secrets/
 *.pem
 *.key
 

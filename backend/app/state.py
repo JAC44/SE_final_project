@@ -7,7 +7,8 @@ from app.services.broadcaster import PhaseBroadcaster
 from app.services.group_registry import GroupRegistry
 from app.services.phase_manager import ActivityPhaseManager
 from app.services.teacher_auth import TeacherAuthService
-from app.services.question_count import QuestionCountProvider, ZeroQuestionCountProvider
+from app.services.question_bank import QuestionBank
+from app.services.question_count import QuestionCountProvider
 from app.services.session_registry import SessionRegistry
 
 
@@ -17,14 +18,13 @@ class AppState:
     activity_lock 是唯一的鎖：階段切換與組別新增／移除／改名共用。
     """
 
-    def __init__(self, question_count_provider: QuestionCountProvider | None = None):
+    def __init__(self):
         self.activity = Activity()
         self.session_registry = SessionRegistry()
         self.group_registry = GroupRegistry(self)
         self.broadcaster = PhaseBroadcaster(self)
-        self.question_count_provider: QuestionCountProvider = (
-            question_count_provider or ZeroQuestionCountProvider()
-        )
+        self.question_bank = QuestionBank()
+        self.question_count_provider: QuestionCountProvider = self.question_bank
         self.activity_lock = asyncio.Lock()
         self.phase_manager = ActivityPhaseManager(self)
         self.teacher_auth = TeacherAuthService(self)

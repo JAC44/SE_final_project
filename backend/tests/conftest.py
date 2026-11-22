@@ -4,7 +4,7 @@ import pytest
 from fastapi.testclient import TestClient
 
 from app.main import create_app
-from app.services.question_count import FixedQuestionCountProvider
+from app.domain.question import AnswerCell, GuidedNotesImport, Question, SheetLayout
 
 
 class FakeClock:
@@ -34,10 +34,27 @@ def client(app):
         yield c
 
 
+def make_fake_import(n: int) -> GuidedNotesImport:
+    """n 題、每題 1 個作答格的假題庫（只用於測試）。"""
+    questions = [
+        Question(
+            number=str(i),
+            number_value=i,
+            order=i,
+            sheet_name="學習單",
+            number_cell=f"B{3 + i}",
+            answer_cells=[AnswerCell("學習單", f"G{3 + i}", 1)],
+        )
+        for i in range(1, n + 1)
+    ]
+    layout = SheetLayout("學習單", 3, 1, 6, "HEADER")
+    return GuidedNotesImport("fake-spreadsheet-id", "測試用學習單", questions, [layout])
+
+
 @pytest.fixture
 def set_question_count(state):
     def _set(n: int) -> None:
-        state.question_count_provider = FixedQuestionCountProvider(n)
+        state.question_bank.replace(make_fake_import(n))
 
     return _set
 
