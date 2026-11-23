@@ -267,7 +267,7 @@
   - 內容：準備步驟（三份範本＋「敘述邊界」試算表）與 D1–D12 表格，含「計時（秒）」欄；
   - 「實際結果」「計時（秒）」「通過」「執行者／日期」欄**全部留白**；
   - 文件開頭註明「由人執行，不可由 AI 填寫；完成前不可合併 PR」。
-- [ ] T034 【由人執行，不可由 AI 填寫】以真實 Google 試算表執行 `specs/003-question-descriptions/manual-verification.md` 的 D1–D12，填寫實際結果、計時、通過與否、執行者與日期。
+- [x] T034 【由人執行，不可由 AI 填寫】以真實 Google 試算表執行 `specs/003-question-descriptions/manual-verification.md` 的 D1–D12，填寫實際結果、計時、通過與否、執行者與日期。
   **此任務完成前不可合併本分支的 PR**；AI 不得勾選此任務或代填任何結果。
 - [X] T035 圖表與程式碼一致性驗證（constitution 原則 VIII，最後執行）：
   - 依 `quickstart.md` §4 逐項比對 `diagrams/sf2-class.puml`、`diagrams/sf2-sequence.puml`、`diagrams/system-component.puml` 與實作，結果寫入 `specs/003-question-descriptions/diagram-consistency.md`。比對項目：
