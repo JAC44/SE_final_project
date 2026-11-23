@@ -15,18 +15,71 @@ def test_import_success_returns_summary(client, make_teacher_session):
     assert set(body) == {"title", "questionCount", "answerCellCount", "questions", "layouts", "importedAt"}
     assert body["questionCount"] == 4
     assert body["answerCellCount"] == 6
+    # 由 003 修訂：specs/003-question-descriptions/contracts/changes-to-002.md §6
     assert body["questions"] == [
-        {"number": "1", "answerCells": ["學習單!G5", "學習單!G6"]},
-        {"number": "2", "answerCells": ["學習單!G8", "學習單!G9"]},
-        {"number": "3", "answerCells": ["學習單!G11"]},
-        {"number": "4", "answerCells": ["學習單!G13"]},
+        {
+            "number": "1",
+            "answerCells": ["學習單!G5", "學習單!G6"],
+            "answerCellDetails": [
+                {
+                    "cell": "學習單!G5",
+                    "description": "根據文章第一段，小明升級的電腦「大腦」硬體，其英文簡稱是什麼？",
+                    "descriptionTruncated": False,
+                },
+                {
+                    "cell": "學習單!G6",
+                    "description": "而他安裝的 Windows 負責管理電腦的軟硬體資源，這種系統軟體統稱為什麼？",
+                    "descriptionTruncated": False,
+                },
+            ],
+        },
+        {
+            "number": "2",
+            "answerCells": ["學習單!G8", "學習單!G9"],
+            "answerCellDetails": [
+                {
+                    "cell": "學習單!G8",
+                    "description": "為了處理角色移動，小明設計了步驟明確的邏輯，這在程式設計中稱為什麼？",
+                    "descriptionTruncated": False,
+                },
+                {
+                    "cell": "學習單!G9",
+                    "description": "而他用來實作「上一步／復原」功能，採用了「後進先出」機制的資料結構，中文稱為什麼？",
+                    "descriptionTruncated": False,
+                },
+            ],
+        },
+        {
+            "number": "3",
+            "answerCells": ["學習單!G11"],
+            "answerCellDetails": [
+                {
+                    "cell": "學習單!G11",
+                    "description": "無論小明寫的高階語言多麼複雜，最終都會被轉換成由數字 1 和哪一個數字構成的二進位訊號？",
+                    "descriptionTruncated": False,
+                },
+            ],
+        },
+        {
+            "number": "4",
+            "answerCells": ["學習單!G13"],
+            "answerCellDetails": [
+                {
+                    "cell": "學習單!G13",
+                    "description": "專案最後的連線失敗，是因為小明的筆電沒有成功取得一組在網路世界中用來辨識身分的獨一無二之編碼，這個號碼被稱為什麼位址？",
+                    "descriptionTruncated": False,
+                },
+            ],
+        },
     ]
+    # 由 003 修訂：specs/003-question-descriptions/contracts/changes-to-002.md §6
     assert body["layouts"] == [
         {
             "sheetName": "學習單",
             "headerRow": 4,
             "numberColumn": "B",
             "answerColumn": "G",
+            "descriptionColumn": "C",
             "detectedBy": "HEADER",
         }
     ]

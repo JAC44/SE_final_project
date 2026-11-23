@@ -22,6 +22,8 @@ class SheetLayout:
     number_column: int  # 0 起算
     answer_column: int  # 0 起算，必須在題號欄右側
     detected_by: DetectedBy
+    # 敘述欄（0 起算）：只在依表頭辨識時可能有值，且位於題號欄與作答欄之間（003）
+    description_column: int | None = None
 
 
 @dataclass(frozen=True)
@@ -29,6 +31,10 @@ class AnswerCell:
     sheet_name: str
     cell: str  # A1，合併儲存格取左上角
     sub_index: int  # 題內順序，1 起算
+    # 題目敘述（003）：純文字，去除前後空白、保留中間換行，長度 ≤ 500
+    description: str = ""
+    # 原文超過 500 字被截斷時為 True（此時 len(description) == 500）
+    description_truncated: bool = False
 
     @property
     def label(self) -> str:
@@ -53,6 +59,7 @@ class LayoutSummary:
     number_column: str  # 字母
     answer_column: str  # 字母
     detected_by: DetectedBy
+    description_column: str | None = None  # 字母；沒有敘述欄（含備援辨識）為 None
 
     def to_dict(self) -> dict:
         return {
@@ -60,22 +67,42 @@ class LayoutSummary:
             "headerRow": self.header_row,
             "numberColumn": self.number_column,
             "answerColumn": self.answer_column,
+            "descriptionColumn": self.description_column,
             "detectedBy": self.detected_by,
+        }
+
+
+@dataclass(frozen=True)
+class AnswerCellSummary:
+    cell: str  # 工作表!儲存格，與 QuestionSummary.answer_cells 同位置的值相同
+    description: str  # 純文字，可為 ""
+    description_truncated: bool
+
+    def to_dict(self) -> dict:
+        return {
+            "cell": self.cell,
+            "description": self.description,
+            "descriptionTruncated": self.description_truncated,
         }
 
 
 @dataclass(frozen=True)
 class QuestionSummary:
     number: str
-    answer_cells: list[str]  # 工作表!儲存格
+    answer_cells: list[str]  # 工作表!儲存格（保留，相容既有使用方式）
+    answer_cell_details: list[AnswerCellSummary] = field(default_factory=list)
 
     def to_dict(self) -> dict:
-        return {"number": self.number, "answerCells": list(self.answer_cells)}
+        return {
+            "number": self.number,
+            "answerCells": list(self.answer_cells),
+            "answerCellDetails": [d.to_dict() for d in self.answer_cell_details],
+        }
 
 
 @dataclass(frozen=True)
 class ImportSummary:
-    """給老師畫面；不含試算表 ID、題目敘述或任何憑證資訊。"""
+    """給老師畫面；不含試算表 ID 或任何憑證資訊；含各作答格的題目敘述（純文字，只給老師）。"""
 
     title: str
     question_count: int
@@ -109,7 +136,15 @@ class GuidedNotesImport:
             question_count=len(self.questions),
             answer_cell_count=sum(len(q.answer_cells) for q in self.questions),
             questions=[
-                QuestionSummary(q.number, [a.label for a in q.answer_cells]) for q in self.questions
+                QuestionSummary(
+                    q.number,
+                    [a.label for a in q.answer_cells],
+                    [
+                        AnswerCellSummary(a.label, a.description, a.description_truncated)
+                        for a in q.answer_cells
+                    ],
+                )
+                for q in self.questions
             ],
             layouts=[
                 LayoutSummary(
@@ -118,6 +153,9 @@ class GuidedNotesImport:
                     number_column=column_letter(lay.number_column),
                     answer_column=column_letter(lay.answer_column),
                     detected_by=lay.detected_by,
+                    description_column=(
+                        None if lay.description_column is None else column_letter(lay.description_column)
+                    ),
                 )
                 for lay in self.layouts
             ],

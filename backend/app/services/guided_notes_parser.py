@@ -69,11 +69,9 @@ _NUMBER_WORD_EN = re.compile(r"(?<![A-Za-z])No(?![A-Za-z])", re.IGNORECASE)  # N
 _ANSWER_WORD_EN = re.compile(r"(?<![A-Za-z])(?:Answer|Ans|Response)(?![A-Za-z])", re.IGNORECASE)
 
 
-def classify_header(text: str) -> str | None:
-    """"number"、"answer" 或 None。同格兩類都符合、或超過 10 字都不採用。"""
+def _header_flags(text: str) -> tuple[bool, bool]:
+    """(符合題號類關鍵字, 符合作答類關鍵字)；classify_header 與 is_description_header 共用。"""
     compact = re.sub(r"\s+", "", text)
-    if not compact or len(compact) > MAX_HEADER_LENGTH:
-        return None
     is_number = (
         any(w in compact for w in _NUMBER_WORDS_CN)
         or bool(_NUMBER_WORD_EN.search(text))
@@ -85,9 +83,43 @@ def classify_header(text: str) -> str | None:
         or bool(_ANSWER_WORD_EN.search(text))
         or compact == "答"
     )
+    return is_number, is_answer
+
+
+def classify_header(text: str) -> str | None:
+    """"number"、"answer" 或 None。同格兩類都符合、或超過 10 字都不採用。"""
+    compact = re.sub(r"\s+", "", text)
+    if not compact or len(compact) > MAX_HEADER_LENGTH:
+        return None
+    is_number, is_answer = _header_flags(text)
     if is_number == is_answer:
         return None
     return "number" if is_number else "answer"
+
+
+# ---- 敘述表頭（003，research D1） ----
+
+MAX_DESCRIPTION_LENGTH = 500  # 以字元數（Unicode code point）計
+MAX_DESCRIPTION_HEADER_LENGTH = 11  # len("Description")；見 is_description_header 的說明
+_DESCRIPTION_WORDS_CN = ("題目", "題幹", "敘述", "問題")  # 中文以包含比對
+_DESCRIPTION_WORD_EN = re.compile(
+    r"(?<![A-Za-z])(?:Question|Description|Prompt|Stem)(?![A-Za-z])", re.IGNORECASE
+)
+
+
+def is_description_header(text: str) -> bool:
+    """敘述欄表頭：去除空白後 1～11 字；已算題號類或作答類關鍵字的格子（含兩類兼具）一律不採用。
+
+    上限比題號／作答表頭的 10 字多 1：英文關鍵字 `Description` 本身就有 11 個字母，
+    而 tasks T005 要求 `description` 必須被辨識（與 research D1 寫的「1～10 字」不一致，以測試為準）。
+    """
+    compact = re.sub(r"\s+", "", text)
+    if not compact or len(compact) > MAX_DESCRIPTION_HEADER_LENGTH:
+        return False
+    is_number, is_answer = _header_flags(text)
+    if is_number or is_answer:
+        return False
+    return any(w in compact for w in _DESCRIPTION_WORDS_CN) or bool(_DESCRIPTION_WORD_EN.search(text))
 
 
 # ---- 結果 ----
@@ -150,7 +182,11 @@ class _SheetParser:
 
     # ---- 版面：表頭 → 備援 ----
 
-    def find_header(self) -> tuple[int, int, int] | None:
+    def find_header(self) -> tuple[int, int, int, int | None] | None:
+        """回傳 (表頭列, 題號欄, 作答欄, 敘述欄或 None)。
+
+        敘述欄只在同一列、題號欄與作答欄之間由左到右找，所以不影響前三個值（003 FR-003）。
+        """
         for r in range(self.last_row):
             number_col = answer_col = None
             for c in range(self.max_col + 1):
@@ -160,7 +196,15 @@ class _SheetParser:
                 elif kind == "answer" and number_col is not None and answer_col is None:
                     answer_col = c
             if number_col is not None and answer_col is not None:
-                return r, number_col, answer_col
+                description_col = next(
+                    (
+                        c
+                        for c in range(number_col + 1, answer_col)
+                        if is_description_header(self.g.cell(r, c))
+                    ),
+                    None,
+                )
+                return r, number_col, answer_col, description_col
         return None
 
     def _spans_columns(self, r: int, c: int) -> bool:
@@ -197,14 +241,14 @@ class _SheetParser:
     def parse(self, first_order: int) -> _Found | None:
         header = self.find_header()
         if header is not None:
-            header_row, number_col, answer_col = header
+            header_row, number_col, answer_col, description_col = header
             start, detected_by = header_row + 1, "HEADER"
         else:
             fallback = self.find_fallback()
             if fallback is None:
                 return None
             start, number_col, answer_col = fallback
-            header_row, detected_by = None, "FALLBACK"
+            header_row, detected_by, description_col = None, "FALLBACK", None  # 備援不辨識敘述欄
         if answer_col <= number_col:
             return None
 
@@ -230,7 +274,7 @@ class _SheetParser:
             end = number_cells[i + 1][0] if i + 1 < len(number_cells) else self.last_row
             next_number = number_cells[i + 1][1] if i + 1 < len(number_cells) else None
             answer_cells = self._answer_cells(
-                row, end, number_col, answer_col, text, next_number
+                row, end, number_col, answer_col, description_col, text, next_number
             )
             questions.append(
                 Question(
@@ -242,8 +286,53 @@ class _SheetParser:
                     answer_cells=answer_cells,
                 )
             )
-        layout = SheetLayout(self.g.name, header_row, number_col, answer_col, detected_by)  # type: ignore[arg-type]
+        layout = SheetLayout(
+            self.g.name,
+            header_row,
+            number_col,
+            answer_col,
+            detected_by,  # type: ignore[arg-type]
+            description_col,
+        )
         return _Found(layout, questions)
+
+    def _description_of(
+        self, answer_row: int, answer_col: int, description_col: int | None
+    ) -> tuple[str, bool]:
+        """作答格的題目敘述與是否被截斷（003 research D2、D4）。
+
+        涵蓋列：作答格為縱向合併的左上角時用合併的所有列，否則只有該列。依列順序讀敘述欄，
+        在合併內改取左上角、同一來源只取一次；每格取 text()（不做 NFKC）去除前後空白，
+        非空者以 "\\n" 串接，再去除整體前後空白；超過 500 字只保留前 500 字並標示截斷。
+        """
+        if description_col is None:
+            return "", False
+        merge = self.g.merge_at(answer_row, answer_col)
+        if merge is not None and merge.top_left == (answer_row, answer_col):
+            rows = range(merge.start_row, merge.end_row)
+        else:
+            rows = range(answer_row, answer_row + 1)
+        seen: set[tuple[int, int]] = set()
+        parts: list[str] = []
+        for r in rows:
+            source_merge = self.g.merge_at(r, description_col)
+            source = source_merge.top_left if source_merge else (r, description_col)
+            if source in seen:
+                continue
+            seen.add(source)
+            piece = self.g.text(*source).strip()
+            if piece:
+                parts.append(piece)
+        text = "\n".join(parts).strip()
+        if len(text) > MAX_DESCRIPTION_LENGTH:
+            return text[:MAX_DESCRIPTION_LENGTH], True
+        return text, False
+
+    def _make_answer_cell(
+        self, r: int, answer_col: int, sub_index: int, description_col: int | None
+    ) -> AnswerCell:
+        description, truncated = self._description_of(r, answer_col, description_col)
+        return AnswerCell(self.g.name, to_a1(r, answer_col), sub_index, description, truncated)
 
     def _answer_cells(
         self,
@@ -251,6 +340,7 @@ class _SheetParser:
         end: int,
         number_col: int,
         answer_col: int,
+        description_col: int | None,
         number: str,
         next_number: str | None,
     ) -> list[AnswerCell]:
@@ -268,7 +358,7 @@ class _SheetParser:
                 continue  # 分隔列、空白列不產生作答格
             m = self.g.merge_at(r, answer_col)
             if m is None:
-                cells.append(AnswerCell(self.g.name, to_a1(r, answer_col), len(cells) + 1))
+                cells.append(self._make_answer_cell(r, answer_col, len(cells) + 1, description_col))
             elif m.top_left == (r, answer_col):
                 if m.end_row > end:
                     crossed = True
@@ -276,7 +366,9 @@ class _SheetParser:
                         f"{self.loc(r, answer_col)}：作答格跨越題號 {number} 與 {next_number}"
                     )
                 else:
-                    cells.append(AnswerCell(self.g.name, to_a1(r, answer_col), len(cells) + 1))
+                    cells.append(
+                        self._make_answer_cell(r, answer_col, len(cells) + 1, description_col)
+                    )
             # 其餘：縱向延續（已計入）或被左側合併蓋過（不是作答格）→ 略過
         if not cells and not crossed:
             self.errors.append(f"{self.loc(row, number_col)}：題號 {number} 沒有作答格")

@@ -134,7 +134,7 @@ note bottom of SF1
 end note
 
 note bottom of SF2
-  子功能 2：已完成（補充：題目敘述，規格中）
+  子功能 2：已完成（含補充：題目敘述，純文字、只給老師）
   子功能 3–5 套件為後續預留
 end note
 @enduml

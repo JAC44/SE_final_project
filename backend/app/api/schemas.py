@@ -84,12 +84,20 @@ class LayoutOut(CamelModel):
     header_row: int | None
     number_column: str
     answer_column: str
+    description_column: str | None  # 欄字母；沒有敘述欄（含備援辨識）為 null（003）
     detected_by: str
+
+
+class AnswerCellOut(CamelModel):
+    cell: str  # 工作表!儲存格，與 answerCells 同位置的值相同
+    description: str  # 純文字，可為 ""，最多 500 字
+    description_truncated: bool
 
 
 class QuestionOut(CamelModel):
     number: str
     answer_cells: list[str]
+    answer_cell_details: list[AnswerCellOut]  # 長度與順序同 answerCells（003）
 
 
 class ImportSummaryOut(CamelModel):

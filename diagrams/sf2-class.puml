@@ -129,12 +129,15 @@ class GuidedNotesParser <<題號與作答格動態辨識（模組函式 parse + 
   +parse(snapshot: SpreadsheetSnapshot): ParseResult
   +parseNumber(text: String): int [0..1]
   +classifyHeader(text: String): number | answer [0..1]（不變）
-  +isDescriptionHeader(text: String): bool（補充）
+  +isDescriptionHeader(text: String): bool（補充；去除空白後 1～11 字）
   -findHeader(): (表頭列, 題號欄, 作答欄, 敘述欄 [0..1]) [0..1]
   -findFallback(): (起始列, 題號欄, 作答欄) [0..1]
   -rowKind(r, 題號欄): CONTENT | BLANK | SEPARATOR
   -answerCells(題號格, 涵蓋範圍): List<AnswerCell>
-  -descriptionOf(作答格涵蓋列範圍, 敘述欄): (純文字, 是否截斷)
+  -makeAnswerCell(作答格所在列, 作答欄, 題內順序, 敘述欄): AnswerCell
+  -descriptionOf(作答格所在列, 作答欄, 敘述欄): (純文字, 是否截斷)
+  {static} MAX_DESCRIPTION_LENGTH = 500
+  {static} MAX_DESCRIPTION_HEADER_LENGTH = 11
 }
 
 note right of GuidedNotesParser
@@ -155,9 +158,11 @@ note right of GuidedNotesParser
      縱向延續略過，被左側合併蓋過的不是作答格
   6. 敘述（補充）：敘述欄只在表頭列中、題號欄與作答欄之間找「敘述類」表頭格
      （題目／題幹／題目敘述／敘述／問題／題目內容 包含比對；Question／Description／
-      Prompt／Stem 以單字比對；已判定為題號類或作答類的格不採用；取最左側）；
+      Prompt／Stem 以單字比對；已判定為題號類或作答類的格不採用；取最左側；
+      表頭格去除空白後最多 11 字，因為 Description 本身有 11 個字母，題號類與作答類仍是 10 字）；
      備援辨識的工作表沒有敘述欄。作答格敘述＝作答格涵蓋列範圍（縱向合併時含所有列）內
      敘述欄的非空儲存格，依列順序以換行串接（合併只取左上角一次，避免重複）；
+     作答格涵蓋列範圍由 descriptionOf 依該作答格是否為縱向合併左上角自行決定；
      取 text()（不做 NFKC），去除前後空白、保留換行，超過 500 字截斷並標記；
      缺少敘述欄或空白 → 空字串，不算錯誤；敘述不影響 1–5 的結果
   錯誤：NO_QUESTIONS_FOUND、CONTENT_MISMATCH（題目沒有作答格、
@@ -238,7 +243,9 @@ note bottom of ImportSummary
   畫面顯示題號、作答格數與各作答格敘述（每題可收合，純文字）；
   展開「辨識細節」才顯示 answerCells 位置
   與各工作表的 layouts（表頭列、題號欄、作答欄、敘述欄、辨識方式）；
-  只送給老師；不含試算表 ID 或任何憑證資訊
+  只送給老師；不含試算表 ID 或任何憑證資訊；
+  HTTP 回應另有 Pydantic 模型（api/schemas.py 的 QuestionOut、AnswerCellOut、LayoutOut），
+  欄位須與 toDict() 一致，否則新欄位會從 HTTP 回應消失（WebSocket 直接送 toDict()）
 end note
 
 class QuestionBank <<題庫>> {
