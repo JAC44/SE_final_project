@@ -1,0 +1,107 @@
+@startuml sf34-submit-sequence
+' 子功能 3＋4 時序圖（一）：開啟搶答與題目下發、送出答案與順位、老師即時更新
+skinparam defaultFontName "Microsoft JhengHei"
+skinparam shadowing false
+skinparam sequenceMessageAlign left
+title 子功能 3＋4 — 時序圖（一）題目下發、提交與順位
+
+actor "老師" as T
+participant "老師前端" as TUI
+actor "學生（Group1 甲）" as S1
+actor "學生（Group1 乙）" as S1b
+actor "學生（Group2）" as S2
+participant "學生前端" as SUI
+participant "API 介面層" as API
+participant "ActivityPhaseManager" as Phase
+participant "StudentViewBuilder" as View
+participant "SubmissionService" as Submit
+participant "RankingService" as Rank
+participant "SubmissionBook" as Book
+participant "QuestionBank" as QB
+participant "AnswerBroadcaster" as ABC
+
+== 1. 開啟搶答與題目下發 ==
+T -> TUI : 按「開啟搶答」
+TUI -> API : 開啟搶答（老師 token）
+API -> Phase : openAnswering()（共用鎖內，題數 > 0）
+Phase --> API : 已轉為「搶答中」
+Phase -> ABC : 階段變更（沿用 PhaseBroadcaster）
+ABC -> QB : 取得題目與各作答格敘述
+ABC -> SUI : 題目下發（題號、作答格數、各格敘述與已截斷標記；\n不含作答格位置）→ 所有學生
+SUI --> S1 : 2 秒內顯示題目清單（純文字，保留換行，\n空敘述顯示「（無題目敘述）」）
+ABC -> TUI : 作答狀況（全部「未送出」，含敘述）→ 只送老師
+
+== 2. 搶答中才加入或重新加入的學生 ==
+S1b -> SUI : 新分頁輸入組別代碼 Group1
+SUI -> API : 加入(Group1)
+API -> View : snapshotFor(member)
+View -> Phase : currentPhase() = 搶答中
+View -> QB : 題目與敘述
+View -> Book : submissionsOfGroup(Group1)
+View --> API : 題目 ＋ 本組各題送出狀態與答案（不含順位、他組資訊）
+API --> SUI : 加入成功 ＋ 快照
+SUI --> S1b : 立即顯示題目與本組狀態
+
+== 3. 送出答案（題組整題一起送出） ==
+S1 -> SUI : 填寫題 1 第 1、2 格並送出
+SUI -> API : 送出(題 1, [答案1, 答案2])（不帶時間或順序）
+API -> Submit : submit(member, "1", texts)
+activate Submit
+Submit -> Submit : 取得共用鎖
+Submit -> Phase : currentPhase()
+alt 不是「搶答中」
+  Submit --> API : NOT_ANSWERING_YET／ANSWERING_CLOSED
+  API --> SUI : 「搶答尚未開始，無法送出」或「搶答已結束，無法送出」
+else 搶答中
+  Submit -> QB : 題 1 存在？作答格數 = 2？
+  Submit -> Submit : 每格去除前後空白後非空、未超過上限
+  alt 有空白作答格或只送部分作答格
+    Submit --> API : INCOMPLETE_ANSWER（未填寫的作答格）／CELL_COUNT_MISMATCH
+    API --> SUI : 指出未填寫的作答格，本組仍為未送出
+  else 內容有效
+    Submit -> Book : find("1", Group1)
+    alt 本組已送出此題
+      Submit --> API : ALREADY_SUBMITTED
+      API --> SUI : 「本組已送出此題，不可修改」（答案不變）
+    else 尚未送出
+      Submit -> Rank : assign("1")
+      Rank --> Submit : receivedSeq、rank（= 該題已接受數 + 1）
+      Submit -> Book : add(Submission)
+      Submit --> API : 已接受
+      API --> SUI : 送出成功
+      Submit -> ABC : notifyGroupSubmitted(Group1, 本組題 1 答案)
+      ABC -> SUI : 只送 Group1 成員：題 1「本組已送出」＋ 答案\n（不含順位）
+      SUI --> S1b : 2 秒內顯示「本組已送出」，答案欄不可編輯
+      Submit -> ABC : notifyTeachersBoard()
+      ABC -> TUI : 只送老師：題 1 Group1 已送出、答案、順位 1
+    end
+  end
+end
+Submit -> Submit : 釋放共用鎖
+deactivate Submit
+
+== 4. 幾乎同時到達的提交 ==
+note over Submit, Book
+  Group1 乙與 Group1 甲同時送出題 1：共用鎖讓兩者依序處理，
+  後到者看到 ALREADY_SUBMITTED，兩人都顯示被接受的那份答案。
+  Group2 與其他組同時送出題 1：依伺服器處理先後得到 2、3…，
+  不重複、不跳號；用戶端帶來的任何時間都被忽略。
+end note
+S2 -> SUI : 送出題 1
+SUI -> API : 送出(題 1, …)
+API -> Submit : submit(member, "1", texts)
+Submit -> Rank : assign("1") → rank 2
+Submit -> Book : add(Submission)
+Submit -> ABC : notifyGroupSubmitted(Group2)／notifyTeachersBoard()
+ABC -> TUI : 題 1 Group2 已送出、順位 2
+note right of SUI
+  搶答中，學生收到的資料只有本組狀態與答案；
+  他組是否送出、答案、任何順位（含本組）都不送給學生
+end note
+
+== 5. 送出與結束搶答不交錯 ==
+note over Phase, Submit
+  結束搶答與送出共用同一把鎖：
+  轉換前已接受的提交保有順位；轉換後到達的送出回 ANSWERING_CLOSED
+end note
+@enduml

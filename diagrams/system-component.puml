@@ -3,6 +3,10 @@
 skinparam defaultFontName "Microsoft JhengHei"
 skinparam componentStyle uml2
 skinparam shadowing false
+' 圖面較寬，縮放到 PlantUML 預設上限 4096 px 以內，避免右側被裁切
+scale max 4000 width
+' 使用 PlantUML 內建排版（smetana），各子功能套件邊界較清楚
+!pragma layout smetana
 title Vibe Coding 課堂搶答系統 — 組件圖（全系統）
 
 actor "老師" as Teacher
@@ -13,12 +17,12 @@ node "瀏覽器（本機多分頁）" {
     [登入畫面] as TLogin
     [老師控制台\n(階段控制 / 組別管理)] as TConsole
     [題目匯入畫面 (SF2)] as TImport
-    [作答狀況與結果確認畫面 (SF3/SF4)] as TResult
+    [作答狀況與結果確認畫面 (SF3＋4)] as TResult
     [匯出畫面 (SF5)] as TExport
   }
   package "學生前端" as StudentUI {
     [組別加入畫面] as SJoin
-    [學生活動畫面\n(階段顯示 / 作答 / 結果)] as SActivity
+    [學生活動畫面\n(階段顯示 / 題目與作答 / 老師確認中 / 結果)] as SActivity
   }
   [身分與狀態提供者\nSessionProvider（僅存記憶體）] as SessionProv
   [階段同步用戶端] as SyncClient
@@ -43,12 +47,14 @@ node "本機伺服器" {
     [題號、作答格與題目敘述動態辨識\nGuidedNotesParser] as Detector
     [題庫\nQuestionBank\n（實作 QuestionCountProvider）] as QBank
   }
-  package "子功能 3：搶答流程" as SF3 {
-    [答案提交服務\n(伺服器端時間定序)] as Submit
-    [提交紀錄] as Submissions
-  }
-  package "子功能 4：結果確認" as SF4 {
-    [勝出判定服務\n(預設最早提交 / 改選 / 無人答對)] as Judge
+  package "子功能 3＋4：搶答流程與結果確認" as SF34 {
+    [答案提交服務\nSubmissionService\n(題組整題送出、每組每題一次)] as Submit
+    [順位服務\nRankingService\n(伺服器接收先後)] as Rank
+    [提交紀錄\nSubmissionBook] as Submissions
+    [結果確認服務\nResultConfirmationService\n(預設最早提交 / 改選 / 無人答對 / 公布)] as Judge
+    [判定紀錄\nResultDecisionBook] as Decisions
+    [學生畫面資料組裝\nStudentViewBuilder\n(依階段決定學生可見內容)] as SView
+    [作答相關通知\nAnswerBroadcaster] as ABC
   }
   package "子功能 5：匯出" as SF5 {
     [CSV 匯出器] as Csv
@@ -79,6 +85,8 @@ SessionProv --> SyncClient : 持有（全頁唯一一個）
 TConsole ..> SessionProv : 訂閱階段
 SActivity ..> SessionProv : 訂閱階段
 TImport ..> SessionProv : 訂閱題號清單與敘述\n（questions_updated，只有老師）
+TResult ..> SessionProv : 訂閱作答狀況與判定（只有老師）
+SActivity ..> SessionProv : 訂閱題目、本組送出狀態、公布結果
 
 HttpApi --> Auth
 HttpApi --> Groups
@@ -91,6 +99,7 @@ HttpApi --> Writer
 RtChannel --> Sessions
 RtChannel --> Groups : 老師快照的組別人數
 RtChannel --> Phase : 快照的目前階段
+RtChannel --> SView : 學生快照（依階段）
 
 Auth --> Sessions
 Groups --> Sessions
@@ -114,10 +123,22 @@ Gateway --> SheetsApi : HTTPS（執行緒中呼叫，逾時 15 秒）
 Gateway --> DriveApi : HTTPS（files.get 中繼資料）
 SheetsApi --> Sheet
 DriveApi --> Sheet
-Submit ..> Phase : 僅搶答中可提交
+Submit ..> Phase : 僅搶答中可提交（共用鎖內）
+Submit --> Rank : 決定順位
 Submit --> Submissions
-Judge --> Submissions
-Judge ..> Phase : 公布結果
+Submit ..> QBank : 題號與作答格數
+Submit --> ABC : 本組已送出（只送該組）；\n作答狀況（只送老師）
+Phase ..> Decisions : 結束搶答時建立預設判定
+Phase --> ABC : 開啟搶答後題目下發（送所有學生）
+Judge --> Decisions
+Judge ..> Submissions : 只能改選有送出的組別
+Judge --> Phase : 公布結果（已結束 → 結果已公布）
+Judge --> ABC : 判定變更（只送老師）；\n公布結果（送所有人）
+SView ..> QBank : 題目與敘述（不含作答格位置）
+SView ..> Submissions
+SView ..> Decisions
+SView ..> Phase
+ABC --> Broadcaster : 沿用連線清單
 Csv --> Judge
 Writer --> Judge
 Writer --> QBank : 取得作答格位置
@@ -128,6 +149,7 @@ Groups --> Store
 Phase --> Store
 QBank --> Store
 Submissions --> Store
+Decisions --> Store
 
 note bottom of SF1
   子功能 1：已完成
@@ -135,6 +157,11 @@ end note
 
 note bottom of SF2
   子功能 2：已完成（含補充：題目敘述，純文字、只給老師）
-  子功能 3–5 套件為後續預留
+end note
+
+note bottom of SF34
+  子功能 3＋4：規格階段（specs/004-answering-and-results）
+  搶答中學生只收到題目與本組狀態；已結束只看到「老師確認中」；
+  公布後所有人看到結果。子功能 5 套件為後續預留
 end note
 @enduml
