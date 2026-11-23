@@ -3,6 +3,7 @@ import {
   CLOSE_REPLACED,
   CLOSE_UNAUTHENTICATED,
   type GroupSummary,
+  type ImportSummary,
   type Phase,
   type ServerMessage,
 } from "../api/types";
@@ -11,6 +12,7 @@ export interface SyncHandlers {
   onSnapshot?: (msg: Extract<ServerMessage, { type: "snapshot" }>) => void;
   onPhaseChanged?: (phase: Phase, changedAt: string) => void;
   onGroupsUpdated?: (groups: GroupSummary[]) => void;
+  onQuestionsUpdated?: (summary: ImportSummary) => void;
   onSessionInvalid?: () => void;
   onReplaced?: () => void;
   onKicked?: (message: string) => void;
@@ -108,6 +110,9 @@ export class PhaseSyncClient {
         break;
       case "groups_updated":
         this.handlers.onGroupsUpdated?.(msg.groups);
+        break;
+      case "questions_updated":
+        this.handlers.onQuestionsUpdated?.(msg.summary);
         break;
       case "kicked":
         // 停止重連；身分清除與提示交給 SessionProvider

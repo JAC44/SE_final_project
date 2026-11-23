@@ -1,0 +1,327 @@
+@startuml sf2-class
+' 子功能 2 類別圖：Guided Notes 匯入（直接串接 Google Sheets）
+skinparam defaultFontName "Microsoft JhengHei"
+skinparam shadowing false
+skinparam classAttributeIconSize 0
+hide empty members
+title 子功能 2 — 類別圖（Guided Notes 匯入、題號與作答格辨識、題庫、Google Sheets 存取）
+
+package "子功能 1（沿用）" #F5F5F5 {
+  interface QuestionCountProvider <<子功能 1 定義>> {
+    +getQuestionCount(): int
+  }
+  class ActivityPhaseManager <<活動階段管理>> {
+    +currentPhase(): ActivityPhase
+  }
+  class AppState <<活動狀態儲存>> {
+    +questionBank: QuestionBank
+    +questionCountProvider: QuestionCountProvider
+    +importService: GuidedNotesImportService
+    +activityLock: asyncio.Lock
+  }
+  class PhaseBroadcaster <<階段廣播器>> {
+    +broadcastQuestionsUpdated(summary: ImportSummary): void
+  }
+}
+
+class SpreadsheetRef <<試算表參照>> {
+  +spreadsheetId: String
+  {static} +parse(input: String): SpreadsheetRef
+}
+
+note right of SpreadsheetRef
+  接受完整連結、分享連結、
+  帶 #gid／查詢參數的連結，或單獨的 ID；
+  格式不符 → INVALID_LINK
+end note
+
+class SpreadsheetSnapshot <<試算表內容快照>> {
+  +spreadsheetId: String
+  +title: String
+  +sheets: List<SheetGrid>
+}
+
+class SheetGrid <<工作表內容>> {
+  +name: String
+  +index: int
+  +values: 不規則二維陣列（str | number）
+  +merges: List<GridRange>
+  +cell(r, c): String
+  +mergeAt(r, c): GridRange [0..1]
+  +lastRow(): int
+}
+
+note bottom of SheetGrid
+  與 Sheets API 一致：每列尾端空白省略、
+  中間空白列為 []、尾端空白列整列省略；
+  值可能是字串或數字（1、1.0），經 normalizeCell 統一
+end note
+
+class GridRange <<合併範圍>> {
+  +startRow: int
+  +endRow: int
+  +startCol: int
+  +endCol: int
+}
+
+note bottom of GridRange
+  0 起算、結束不含
+  （對應 startRowIndex／endRowIndex…）
+end note
+
+class ServiceAccountConfig <<服務帳戶設定>> {
+  +configured: bool
+  +email: String [0..1]
+  +problem: String [0..1]
+  -credentials
+  {static} +fromEnv(env): ServiceAccountConfig
+  +getCredentials(): 憑證物件 [0..1]（只給 GoogleSheetsGateway）
+}
+
+note bottom of ServiceAccountConfig
+  金鑰檔路徑由環境變數 GOOGLE_APPLICATION_CREDENTIALS 指定，
+  金鑰內容不進 repo、不出現在回應／日誌中；
+  未設定／檔案不存在／無效 → KEY_NOT_CONFIGURED
+end note
+
+interface SheetsGateway <<試算表閘道（Protocol）>> {
+  +serviceAccountEmail(): String [0..1]
+  +fetchSnapshot(ref: SpreadsheetRef): SpreadsheetSnapshot
+  +ensureEditable(ref: SpreadsheetRef): void
+}
+
+class GoogleSheetsGateway <<真實版>> {
+  +serviceAccountEmail(): String [0..1]
+  +fetchSnapshot(): Sheets spreadsheets.get（merges）\n＋ values.batchGet（FORMATTED_VALUE）
+  +ensureEditable(): Drive files.get（capabilities.canEdit、mimeType）
+  -buildServices(): 每次呼叫建立新的 Sheets／Drive service
+  -mapHttpError(): Google 錯誤 → ImportError（固定訊息）
+}
+
+class FakeSheetsGateway <<測試用假版（tests/fakes）>> {
+  {static} +fromXlsx(path, numbers): FakeSheetsGateway
+  {static} +fromRows(title, sheets): FakeSheetsGateway
+  +email / failOnFetch / failOnEditCheck / canEdit
+  +raiseUnexpected / gate: threading.Event
+  +started: threading.Event
+  +calls: List<(方法, 參數)>
+}
+
+note right of SheetsGateway
+  唯一接觸 Google API 的介面（子功能 5 寫回也經由此介面）；
+  方法為同步，由匯入服務在執行緒中呼叫。
+  錯誤對應：SPREADSHEET_NOT_FOUND、NOT_A_SPREADSHEET、
+  NO_ACCESS、EDIT_PERMISSION_REQUIRED、SHEETS_UNAVAILABLE、
+  KEY_NOT_CONFIGURED
+end note
+
+class SheetLayout <<工作表版面>> {
+  +sheetName: String
+  +headerRow: int [0..1]
+  +numberColumn: int
+  +answerColumn: int
+  +detectedBy: HEADER | FALLBACK
+}
+
+class GuidedNotesParser <<題號與作答格動態辨識（模組函式 parse + 內部 SheetParser）>> {
+  +parse(snapshot: SpreadsheetSnapshot): ParseResult
+  +parseNumber(text: String): int [0..1]
+  +classifyHeader(text: String): number | answer [0..1]
+  -findHeader(): (表頭列, 題號欄, 作答欄) [0..1]
+  -findFallback(): (起始列, 題號欄, 作答欄) [0..1]
+  -rowKind(r, 題號欄): CONTENT | BLANK | SEPARATOR
+  -answerCells(題號格, 涵蓋範圍): List<AnswerCell>
+}
+
+note right of GuidedNotesParser
+  只依表頭文字與表單結構辨識，不寫死任何儲存格、列、欄或工作表名稱：
+  1. 表頭列：同列有「題號類」與「作答類」表頭格 → 題號欄、作答欄
+     （表頭格不超過 10 字；不分大小寫與全半形；中文關鍵字用「包含」比對，
+      英文關鍵字 No／Question No／Answer／Ans／Response 以單字比對（Notes 不符），
+      單字元 Q／答／# 須完全相等；同一格同時符合兩類不採用；
+      題號類在左、作答類在右；合併表頭取最左欄；表頭以上的列略過）
+  2. 備援：題號欄＝出現題號格的最左欄（排除橫跨多欄的合併儲存格）；
+     作答欄＝題號區域最右側有內容或合併的欄（橫向合併取最左欄），須在題號欄右側
+  3. 題號格：只在題號欄辨識；1、1.、1、、1)、(1)、（1）、Q1、Q.1、Q 1、
+     第1題、一、（一）、第一題 等（全形數字視同半形），可縱向合併
+  4. 涵蓋範圍：題號格所在列（含縱向合併）到下一題號之前，
+     排除分隔列（橫向合併跨多欄且無內容）與空白列；
+     但位於題號格縱向合併範圍內的列一律屬於該題
+  5. 作答格：範圍內作答欄的每個儲存格（合併取左上角），不依內容判斷；
+     縱向延續略過，被左側合併蓋過的不是作答格
+  錯誤：NO_QUESTIONS_FOUND、CONTENT_MISMATCH（題目沒有作答格、
+  題號重複（以題號數值判斷）、題號欄有無法辨識的內容、作答格跨越兩題、超過 200 題）
+  純函式：不做任何 I/O，不依賴 SheetsGateway
+end note
+
+class ParseResult <<解析結果>> {
+  +questions: List<Question>
+  +layouts: List<SheetLayout>
+}
+
+class Question <<題目（簡答）>> {
+  +number: String
+  +numberValue: int
+  +order: int
+  +sheetName: String
+  +numberCell: String
+  +answerCells: List<AnswerCell>
+}
+
+class AnswerCell <<作答格>> {
+  +sheetName: String
+  +cell: String
+  +subIndex: int
+}
+
+note bottom of AnswerCell
+  合併儲存格以左上角記錄（例如 G11:H11 → G11）；
+  subIndex 為題內由上而下的順序（題組的第 1、2 小題）
+end note
+
+class GuidedNotesImport <<匯入結果>> {
+  +spreadsheetId: String
+  +title: String
+  +questions: List<Question>
+  +layouts: List<SheetLayout>
+  +importedAt: DateTime
+  +toSummary(): ImportSummary
+}
+
+class ImportSummary <<匯入摘要（給老師畫面）>> {
+  +title: String
+  +questionCount: int
+  +answerCellCount: int
+  +questions: List<QuestionSummary>
+  +layouts: List<LayoutSummary>
+  +importedAt: DateTime
+  +toDict(): camelCase 字典（HTTP 與 WebSocket 共用）
+}
+
+class QuestionSummary <<題號摘要>> {
+  +number: String
+  +answerCells: List<String>（工作表!儲存格）
+}
+
+class LayoutSummary <<版面摘要（畫面用）>> {
+  +sheetName: String
+  +headerRow: int [0..1]（1 起算）
+  +numberColumn: String（字母）
+  +answerColumn: String（字母）
+  +detectedBy: HEADER | FALLBACK
+}
+
+note bottom of ImportSummary
+  畫面預設只顯示題號與作答格數；
+  展開「辨識細節」才顯示 answerCells 位置
+  與各工作表的 layouts（表頭列、題號欄、作答欄、辨識方式）；
+  不含試算表 ID、題目敘述或任何憑證資訊
+end note
+
+class QuestionBank <<題庫>> {
+  -current: GuidedNotesImport [0..1]
+  +getQuestionCount(): int
+  +replace(import: GuidedNotesImport): void
+  +current(): GuidedNotesImport [0..1]
+  +summary(): ImportSummary [0..1]
+  +answerCellsOf(number: String): List<AnswerCell>
+}
+
+note right of QuestionBank
+  getQuestionCount() 回傳題號數（不是作答格數）；
+  同時只保存最新一份匯入結果；
+  replace 為整批取代（全有或全無）
+end note
+
+class GuidedNotesImportService <<匯入服務>> {
+  +gateway: SheetsGateway
+  +keyProblem: String [0..1]
+  -importInProgress: bool
+  +importInProgress(): bool（唯讀，供 import-status 顯示）
+  +importFrom(input: String): ImportSummary
+  +serviceAccountInfo(): ServiceAccountInfo
+  -requirePreparing(): void
+}
+
+note right of GuidedNotesImportService
+  0. 若 importInProgress → 立即拒絕 IMPORT_IN_PROGRESS；
+     否則設為 true，並保證在結束時（成功、ImportError、
+     非預期例外）一律重設為 false
+  1. 前置確認「準備中」（不持鎖）
+  2. 確認金鑰 → 解析連結 → 讀取快照 → 確認編輯權限 → 解析題目
+     （Google 呼叫在執行緒中執行；網路讀取期間不持有 activityLock）
+  3. 取得 AppState.activityLock，
+     再次確認「準備中」後 replace，釋放鎖
+  4. 通知所有老師分頁題號清單已更新
+  任一步失敗 → 拋 ImportError，題庫不變
+end note
+
+class ServiceAccountInfo <<服務帳戶資訊>> {
+  +configured: bool
+  +email: String [0..1]
+  +setupHint: String
+}
+
+enum ImportErrorCode <<匯入錯誤代碼>> {
+  INVALID_LINK
+  SPREADSHEET_NOT_FOUND
+  NOT_A_SPREADSHEET
+  NO_ACCESS
+  EDIT_PERMISSION_REQUIRED
+  NO_QUESTIONS_FOUND
+  CONTENT_MISMATCH
+  SHEETS_UNAVAILABLE
+  KEY_NOT_CONFIGURED
+  PHASE_LOCKED
+  IMPORT_IN_PROGRESS
+}
+
+class ImportError <<匯入錯誤>> {
+  +code: ImportErrorCode
+  +details: List<String>
+  +extra: Map（serviceAccountEmail、setupHint、acceptableFormats、phase）
+}
+
+note right of ImportError
+  訊息文字不在例外內：由 API 層 import_error_to_app_error()
+  依代碼查固定的 HTTP 狀態與訊息表（不轉傳 Google 原始訊息）；
+  非預期例外由 API 層轉成 500 INTERNAL_ERROR（日誌只記例外類型）
+end note
+
+QuestionBank ..|> QuestionCountProvider
+ActivityPhaseManager ..> QuestionCountProvider : 開啟搶答前檢查題目數
+AppState *-- QuestionBank
+AppState *-- GuidedNotesImportService
+
+GuidedNotesImportService ..> SpreadsheetRef : parse
+GuidedNotesImportService --> SheetsGateway
+GuidedNotesImportService --> GuidedNotesParser
+GuidedNotesImportService --> QuestionBank : 整批取代
+GuidedNotesImportService ..> ActivityPhaseManager : currentPhase()\n確認「準備中」
+GuidedNotesImportService --> AppState : 取得共用鎖
+GuidedNotesImportService --> PhaseBroadcaster : 只通知老師連線
+GuidedNotesImportService ..> ImportError : 拋出
+GuidedNotesImportService ..> ServiceAccountInfo : 建立
+
+GoogleSheetsGateway ..|> SheetsGateway
+FakeSheetsGateway ..|> SheetsGateway
+GoogleSheetsGateway --> ServiceAccountConfig
+SheetsGateway ..> SpreadsheetSnapshot : 建立
+SpreadsheetSnapshot "1" *-- "*" SheetGrid
+SheetGrid "1" *-- "*" GridRange
+GuidedNotesImport o-- SheetLayout
+GuidedNotesParser ..> SpreadsheetSnapshot : 讀取
+GuidedNotesParser ..> ParseResult : 回傳
+ParseResult *-- "1..200" Question
+ParseResult *-- "1..*" SheetLayout
+GuidedNotesParser ..> SheetLayout : 建立（每個工作表）
+GuidedNotesParser ..> Question : 建立
+Question "1" *-- "1..*" AnswerCell
+GuidedNotesImport "1" *-- "1..200" Question
+QuestionBank o-- "0..1" GuidedNotesImport
+QuestionBank ..> ImportSummary : 建立
+GuidedNotesImport ..> ImportSummary : toSummary()
+ImportSummary *-- "*" QuestionSummary
+ImportSummary *-- "*" LayoutSummary
+ImportError --> ImportErrorCode
+@enduml

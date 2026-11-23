@@ -4,6 +4,8 @@ from fastapi import FastAPI, Request
 from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
 
+from app.domain.import_error import ImportError, ImportErrorCode
+
 # code -> (HTTP 狀態, 訊息原文)；訊息來自 contracts/http-api.md
 ERROR_TABLE: dict[str, tuple[int, str]] = {
     "INVALID_CREDENTIALS": (401, "帳號或密碼錯誤"),
@@ -16,6 +18,36 @@ ERROR_TABLE: dict[str, tuple[int, str]] = {
     "PHASE_LOCKED": (409, "只有在「準備中」才能修改組別代碼"),
     "INVALID_GROUP_CODE": (422, "組別代碼不可空白，且長度不可超過 32 字"),
     "DUPLICATE_GROUP_CODE": (409, "組別代碼已存在"),
+    "INTERNAL_ERROR": (500, "匯入時發生未預期的錯誤，請稍後再試"),
+}
+
+# 匯入情境的錯誤（子功能 2）；訊息來自 specs/002-guided-notes-import/contracts/http-api.md。
+# 同一代碼 PHASE_LOCKED 在組別情境與匯入情境使用不同訊息。
+IMPORT_ERROR_TABLE: dict[ImportErrorCode, tuple[int, str]] = {
+    ImportErrorCode.IMPORT_IN_PROGRESS: (409, "已有匯入正在進行，請稍候"),
+    ImportErrorCode.PHASE_LOCKED: (409, "只有在「準備中」才能匯入題目"),
+    ImportErrorCode.KEY_NOT_CONFIGURED: (503, "尚未設定服務帳戶金鑰，無法匯入"),
+    ImportErrorCode.INVALID_LINK: (
+        422,
+        "連結格式不正確，請貼上 Google 試算表的網址或試算表 ID",
+    ),
+    ImportErrorCode.SPREADSHEET_NOT_FOUND: (404, "找不到此試算表，請確認連結是否正確"),
+    ImportErrorCode.NOT_A_SPREADSHEET: (
+        422,
+        "此檔案不是 Google 試算表，請在 Google Sheets 中「檔案 → 另存為 Google 試算表」後，"
+        "貼上新試算表的連結",
+    ),
+    ImportErrorCode.NO_ACCESS: (403, "沒有存取權限，請將試算表分享給服務帳戶並給予編輯權限"),
+    ImportErrorCode.EDIT_PERMISSION_REQUIRED: (
+        403,
+        "需要編輯權限，請將服務帳戶的權限改為「編輯者」",
+    ),
+    ImportErrorCode.NO_QUESTIONS_FOUND: (
+        422,
+        "找不到題號，請確認表單有「題號」與「作答」表頭，或題號欄有 1、Q1、第1題 這類題號",
+    ),
+    ImportErrorCode.CONTENT_MISMATCH: (422, "表單內容不符，無法匯入"),
+    ImportErrorCode.SHEETS_UNAVAILABLE: (503, "暫時無法連線到 Google Sheets，請稍後再試"),
 }
 
 
@@ -35,6 +67,15 @@ class AppError(Exception):
 
     def body(self) -> dict:
         return {"error": {"code": self.code, "message": self.message, **self.extra}}
+
+
+def import_error_to_app_error(err: ImportError) -> AppError:
+    """匯入錯誤 → 統一錯誤格式；訊息一律用固定文字，不轉傳 Google 原始內容。"""
+    status, message = IMPORT_ERROR_TABLE[err.code]
+    extra = dict(err.extra)
+    if err.details:
+        extra["details"] = list(err.details)
+    return AppError(err.code.value, status, message, extra)
 
 
 def register_error_handlers(app: FastAPI) -> None:

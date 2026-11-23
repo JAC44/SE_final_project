@@ -43,6 +43,9 @@ npm run dev
 $env:VIBE_DEV_QUESTION_COUNT = "3"; uv run uvicorn app.main:app --host 127.0.0.1 --port 8000
 ```
 
+> **已由子功能 2 取代：請先匯入題目。** `VIBE_DEV_QUESTION_COUNT` 已移除，上面的指令不再有效；
+> 請照 [子功能 2 quickstart](../002-guided-notes-import/quickstart.md) 匯入題目後，再驗證「開啟搶答」。
+
 ## 3. 自動測試
 
 ```powershell
@@ -94,7 +97,7 @@ cd frontend; npm test
 | C6 | S1 被踢回後，以瀏覽器主控台用舊 token 呼叫 `GET /api/activity/phase` | 回應 401 `UNAUTHENTICATED` | FR-024 |
 | C7 | T1 將 Group10（無成員）改名為 `TeamB` | 成功；`Group10` 無法再加入，`TeamB` 可加入 | FR-022 |
 
-### D. 階段切換與同步（以 `VIBE_DEV_QUESTION_COUNT=3` 重啟後端）
+### D. 階段切換與同步（以 `VIBE_DEV_QUESTION_COUNT=3` 重啟後端；已由子功能 2 取代：請先匯入題目）
 
 重啟後所有分頁回到登入／加入畫面（R3、4401）。重新準備：T1、T2 以老師登入；S1、S2 加入 Group1；S3 加入 Group2。
 

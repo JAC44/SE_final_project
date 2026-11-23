@@ -70,3 +70,44 @@ class GroupRenameRequest(CamelModel):
 class GroupsResponse(CamelModel):
     groups: list[GroupSummaryOut]
     kicked_members: int | None = None
+
+
+# ---- 子功能 2：匯入題目 ----
+
+
+class ImportRequest(CamelModel):
+    source: str = ""
+
+
+class LayoutOut(CamelModel):
+    sheet_name: str
+    header_row: int | None
+    number_column: str
+    answer_column: str
+    detected_by: str
+
+
+class QuestionOut(CamelModel):
+    number: str
+    answer_cells: list[str]
+
+
+class ImportSummaryOut(CamelModel):
+    title: str
+    question_count: int
+    answer_cell_count: int
+    questions: list[QuestionOut]
+    layouts: list[LayoutOut]
+    imported_at: str
+
+
+class ServiceAccountOut(CamelModel):
+    configured: bool
+    email: str | None
+    setup_hint: str
+
+
+class ImportStatusOut(CamelModel):
+    service_account: ServiceAccountOut
+    current: ImportSummaryOut | None
+    import_in_progress: bool

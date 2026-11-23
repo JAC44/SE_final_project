@@ -6,6 +6,9 @@ requires-python = ">=3.12"
 dependencies = [
     "fastapi",
     "uvicorn[standard]",
+    "google-api-python-client",
+    "google-auth",
+    "google-auth-httplib2",
 ]
 
 [dependency-groups]
@@ -13,6 +16,7 @@ dev = [
     "pytest",
     "httpx",
     "anyio",
+    "openpyxl",
 ]
 
 [tool.pytest.ini_options]

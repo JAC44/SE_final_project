@@ -37,9 +37,11 @@ node "本機伺服器" {
     [階段廣播器\nPhaseBroadcaster] as Broadcaster
   }
   package "子功能 2：Guided Notes 匯入" as SF2 {
-    [Guided Notes 讀取器] as NotesReader
-    [題號與填空位置動態辨識\nBlankDetector] as Detector
-    [題庫\nQuestionBank] as QBank
+    [匯入服務\nGuidedNotesImportService] as NotesReader
+    [試算表閘道\nSheetsGateway\n（服務帳戶身分）] as Gateway
+    [服務帳戶設定\nServiceAccountConfig\n（啟動時載入，金鑰不外洩）] as SaConfig
+    [題號與作答格動態辨識\nGuidedNotesParser] as Detector
+    [題庫\nQuestionBank\n（實作 QuestionCountProvider）] as QBank
   }
   package "子功能 3：搶答流程" as SF3 {
     [答案提交服務\n(伺服器端時間定序)] as Submit
@@ -55,8 +57,14 @@ node "本機伺服器" {
   [活動狀態儲存（執行期記憶體）] as Store
 }
 
-cloud "Google Sheets" {
-  [Guided Notes 試算表] as Sheet
+node "本機檔案（不進 repo）" {
+  [服務帳戶金鑰檔\n（路徑由環境變數指定）] as KeyFile
+}
+
+cloud "Google（外部系統）" {
+  [Google Sheets API v4\n（讀取值與合併範圍；子功能 5 寫回）] as SheetsApi
+  [Google Drive API v3\n（確認編輯權限與檔案類型）] as DriveApi
+  [Guided Notes 試算表\n（原生 Google 試算表，\n分享給服務帳戶，編輯權限）] as Sheet
 }
 
 Teacher --> TeacherUI
@@ -70,6 +78,7 @@ SJoin ..> SessionProv : 建立學生身分
 SessionProv --> SyncClient : 持有（全頁唯一一個）
 TConsole ..> SessionProv : 訂閱階段
 SActivity ..> SessionProv : 訂閱階段
+TImport ..> SessionProv : 訂閱題號清單\n（questions_updated，只有老師）
 
 HttpApi --> Auth
 HttpApi --> Groups
@@ -90,20 +99,29 @@ Groups ..> Phase : 檢查「準備中」（鎖內）
 Phase --> Broadcaster
 Broadcaster --> Sessions
 Broadcaster ..> Groups : 取得各組成員數
-Broadcaster --> RtChannel : 推送階段變更
-Phase ..> QBank : 查詢題目數（開啟條件；\n子功能 2 完成前由 QuestionCountProvider 替身提供）
+Broadcaster --> RtChannel : 推送階段變更；\n題號清單更新（questions_updated，只送老師）
+Phase ..> QBank : 查詢題目數（開啟條件，\n經 QuestionCountProvider 介面）
 
-NotesReader --> Sheet : 讀取
-NotesReader --> Detector
-Detector --> QBank
+NotesReader --> Gateway : 讀取試算表內容／確認編輯權限
+NotesReader --> Detector : 解析題號與作答格
+NotesReader --> QBank : 全部成功才整批取代
+NotesReader ..> Phase : 確認「準備中」（共用鎖內）
+NotesReader --> Broadcaster : 通知老師題號清單更新
+Gateway --> SaConfig : 取得憑證與 email
+NotesReader --> SaConfig : 金鑰是否已設定（未設定 → KEY_NOT_CONFIGURED）
+SaConfig --> KeyFile : 啟動時載入服務帳戶憑證\n（GOOGLE_APPLICATION_CREDENTIALS）
+Gateway --> SheetsApi : HTTPS（執行緒中呼叫，逾時 15 秒）
+Gateway --> DriveApi : HTTPS（files.get 中繼資料）
+SheetsApi --> Sheet
+DriveApi --> Sheet
 Submit ..> Phase : 僅搶答中可提交
 Submit --> Submissions
 Judge --> Submissions
 Judge ..> Phase : 公布結果
 Csv --> Judge
 Writer --> Judge
-Writer --> Detector : 取得填空位置
-Writer --> Sheet : 寫回勝出答案
+Writer --> QBank : 取得作答格位置
+Writer --> Gateway : 寫回勝出答案
 
 Sessions --> Store
 Groups --> Store
@@ -112,7 +130,11 @@ QBank --> Store
 Submissions --> Store
 
 note bottom of SF1
-  本次範圍（子功能 1）
-  其餘套件為後續子功能預留
+  子功能 1：已完成
+end note
+
+note bottom of SF2
+  子功能 2：已完成
+  子功能 3–5 套件為後續預留
 end note
 @enduml

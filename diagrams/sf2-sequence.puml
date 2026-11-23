@@ -1,0 +1,153 @@
+@startuml sf2-sequence
+' 子功能 2 時序圖：老師匯入 Guided Notes（直接串接 Google Sheets）
+skinparam defaultFontName "Microsoft JhengHei"
+skinparam shadowing false
+skinparam sequenceMessageAlign left
+title 子功能 2 — 時序圖（服務帳戶 email、匯入、錯誤處理、重新匯入、與開啟搶答互斥）
+
+actor "老師" as T
+participant "老師前端\n題目匯入畫面" as TUI
+participant "其他老師分頁" as TUI2
+participant "API 介面層" as API
+participant "GuidedNotesImportService" as Import
+participant "ActivityPhaseManager\n(子功能 1)" as Phase
+participant "SheetsGateway" as GW
+participant "GuidedNotesParser" as Parser
+participant "QuestionBank" as Bank
+participant "PhaseBroadcaster" as BC
+participant "Google Sheets API v4" as Google
+participant "Google Drive API v3" as Drive
+
+== 1. 開啟匯入畫面：顯示服務帳戶 email ==
+T -> TUI : 開啟題目匯入畫面
+TUI -> API : GET /api/questions/import-status
+API -> API : require_teacher（非老師回 403）
+API -> Import : serviceAccountInfo()
+alt 金鑰已設定且可讀取（啟動時由 ServiceAccountConfig.fromEnv 載入）
+  Import --> API : configured=true, email
+  API --> TUI : 200：serviceAccount（email、setupHint）+ current（目前匯入摘要，若有）\n+ importInProgress
+  TUI --> T : 顯示 email、「複製」按鈕與分享說明\n（複製失敗或瀏覽器不支援剪貼簿時改為選取 email 文字）
+else 未設定／檔案不存在／金鑰無效
+  Import --> API : configured=false, setupHint（含原因，不含金鑰內容）
+  API --> TUI : 200：configured=false
+  TUI --> T : 「尚未設定服務帳戶金鑰，無法匯入」與設定方式，匯入按鈕停用
+end
+
+== 2. 匯入（成功） ==
+T -> TUI : 貼上連結或 ID，按「匯入」
+TUI -> TUI : 按鈕停用（避免重複送出；階段非「準備中」或金鑰未設定時按鈕本來就停用）
+TUI -> API : 匯入要求(sessionId, input)
+API -> API : require_teacher
+API -> Import : importFrom(input)
+alt importInProgress = true（其他分頁或同分頁已有匯入進行中）
+  Import --> API : IMPORT_IN_PROGRESS
+  API --> TUI : 「已有匯入正在進行，請稍候」（進行中的匯入不受影響）
+else 沒有進行中的匯入
+Import -> Import : importInProgress = true
+Import -> Phase : currentPhase()
+alt 不是「準備中」
+  Import --> API : PHASE_LOCKED
+  API --> TUI : 「只有在『準備中』才能匯入題目」
+else 準備中
+  Import -> Import : 確認金鑰已設定 → SpreadsheetRef.parse(input)
+  Import -> GW : fetchSnapshot(ref)（在執行緒中執行，不持鎖）
+  GW -> Google : spreadsheets.get\n（標題、工作表屬性、merges）
+  Google --> GW : 試算表名稱、工作表、合併範圍（0 起算、結束不含）
+  GW -> Google : spreadsheets.values.batchGet\n（所有工作表，FORMATTED_VALUE）
+  Google --> GW : 各工作表 values（尾端空白省略）
+  GW --> Import : SpreadsheetSnapshot
+  Import -> GW : ensureEditable(ref)（在執行緒中執行）
+  GW -> Drive : files.get(fields=mimeType, capabilities.canEdit)
+  Drive --> GW : Google 試算表、canEdit = true
+  Import -> Parser : parse(snapshot)
+  loop 每個工作表
+    Parser -> Parser : detectLayout：找表頭列（題號類＋作答類表頭格，\n中文包含、英文以單字比對）→ 題號欄、作答欄；找不到 → 備援規則
+    Parser -> Parser : findQuestionCells：題號欄中的 1／1.／Q1／第1題／第一題…\n（值可能是字串或數字，先 normalizeCell；可縱向合併）
+    loop 每個題號格
+      Parser -> Parser : questionRowRange：到下一題號之前，\n排除分隔列與空白列
+      Parser -> Parser : answerCellsIn：範圍內作答欄每個儲存格\n（合併取左上角，不看內容）
+    end
+  end
+  Parser -> Parser : 檢查題號唯一、每題至少 1 個作答格、\n作答格不跨題、題數不超過 200
+  Parser --> Import : ParseResult（questions：題號、順序、作答格清單；\nlayouts：各工作表版面）
+  Import -> Import : 取得 AppState.activityLock\n（與開啟搶答等階段切換互斥）
+  Import -> Phase : currentPhase()
+  alt 等待鎖期間已開啟搶答
+    Import -> Import : 釋放 activityLock
+    Import --> API : PHASE_LOCKED（題庫不變）
+    API --> TUI : 「只有在『準備中』才能匯入題目」
+  else 仍為「準備中」
+    Import -> Bank : replace(GuidedNotesImport)\n整批取代舊題目
+    Import -> Import : 釋放 activityLock
+    Import -> BC : broadcastQuestionsUpdated(summary)
+    par 只送老師連線（2 秒內）
+      BC -> TUI : 題號清單已更新
+    else
+      BC -> TUI2 : 題號清單已更新
+    end
+    Import --> API : ImportSummary
+    API --> TUI : 成功：試算表名稱、題數、作答格總數、\n題號清單與各題作答格位置、各工作表辨識版面
+    TUI --> T : 顯示題號清單與作答格數（「辨識細節」預設收合，\n展開可看作答格位置與題號欄／作答欄／表頭列），按鈕恢復可用
+  end
+end
+Import -> Import : finally：importInProgress = false\n（成功、ImportError、非預期例外、取消皆執行）
+end
+note over Import, API : 非預期例外（不是 ImportError）：API 層回 500 INTERNAL_ERROR\n「匯入時發生未預期的錯誤，請稍後再試」，日誌只記錄例外類型，不記錄內容
+
+== 3. 匯入失敗（全有或全無，題庫維持原狀） ==
+T -> TUI : 送出有問題的連結或試算表
+TUI -> API : 匯入要求(sessionId, input)
+API -> Import : importFrom(input)
+alt 連結格式不正確
+  Import --> API : INVALID_LINK（附可接受格式）
+else 試算表不存在
+  GW -> Google : spreadsheets.get
+  Google --> GW : 404
+  Import --> API : SPREADSHEET_NOT_FOUND
+else 雲端硬碟中未轉換的檔案（例如 .xlsx）
+  GW -> Google : spreadsheets.get
+  Google --> GW : 400 FAILED_PRECONDITION（不支援此文件）
+  Import --> API : NOT_A_SPREADSHEET（附轉換方式）
+  note right of GW : 另一個來源：ensureEditable 的 Drive files.get\n回傳 mimeType 不是 Google 試算表，同樣是 NOT_A_SPREADSHEET
+else 未分享給服務帳戶
+  GW -> Google : spreadsheets.get
+  Google --> GW : 403 PERMISSION_DENIED
+  Import --> API : NO_ACCESS（附服務帳戶 email）
+else 只有檢視權限
+  GW -> Drive : files.get(capabilities.canEdit)
+  Drive --> GW : canEdit = false
+  Import --> API : EDIT_PERMISSION_REQUIRED（附服務帳戶 email）
+else 找不到任何題號
+  Parser --> Import : 無題號
+  Import --> API : NO_QUESTIONS_FOUND
+else 題目沒有作答格／題號重複／題號欄有無法辨識的內容／\n作答格跨越兩題／超過 200 題
+  Parser --> Import : 問題清單
+  Import --> API : CONTENT_MISMATCH（列出題號或儲存格與原因）
+else 網路中斷或 Google 暫時無法使用
+  GW -> Google : 讀取（逾時 15 秒）
+  Google --> GW : 逾時／429／5xx／API 未啟用
+  Import --> API : SHEETS_UNAVAILABLE（不轉傳 Google 原始訊息）
+else 金鑰未設定
+  Import --> API : KEY_NOT_CONFIGURED（附設定方式）
+end
+note over Import, Bank : 檢查順序：IMPORT_IN_PROGRESS → PHASE_LOCKED（前置）→ KEY_NOT_CONFIGURED → INVALID_LINK →\nGoogle 讀取與權限錯誤 → 解析錯誤 → PHASE_LOCKED（取得 activityLock 後再確認）\n失敗時從未呼叫 replace，題庫與題數保持匯入前的狀態；\nimportInProgress 一律在 finally 重設為 false，下一次匯入可正常執行
+API --> TUI : 各類錯誤的訊息（彼此可區分）
+TUI --> T : 顯示錯誤，題號清單不變
+
+== 4. 重新匯入（準備中） ==
+T -> TUI : 匯入另一份或修改後的試算表
+note over TUI, Bank : 流程同第 2 段；成功時 replace 以新內容完全取代，不保留舊題目
+
+== 5. 開啟搶答使用實際題數（子功能 1 流程的延續） ==
+T -> TUI : 按「開啟搶答」
+TUI -> API : 開啟搶答
+API -> Phase : openAnswering()
+Phase -> Phase : 取得 AppState.activityLock
+Phase -> Bank : getQuestionCount()（經 QuestionCountProvider）
+alt 題數 = 0（未曾成功匯入）
+  Phase --> API : NO_QUESTIONS「尚未匯入題目，無法開啟搶答」
+else 題數 > 0
+  Phase -> Phase : 轉換為「搶答中」並廣播（同子功能 1）
+end
+Phase -> Phase : 釋放 activityLock
+@enduml
