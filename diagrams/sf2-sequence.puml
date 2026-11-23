@@ -3,7 +3,7 @@
 skinparam defaultFontName "Microsoft JhengHei"
 skinparam shadowing false
 skinparam sequenceMessageAlign left
-title 子功能 2 — 時序圖（服務帳戶 email、匯入、錯誤處理、重新匯入、與開啟搶答互斥）
+title 子功能 2 — 時序圖（服務帳戶 email、匯入與題目敘述、錯誤處理、重新匯入、與開啟搶答互斥）
 
 actor "老師" as T
 participant "老師前端\n題目匯入畫面" as TUI
@@ -61,15 +61,18 @@ else 準備中
   Drive --> GW : Google 試算表、canEdit = true
   Import -> Parser : parse(snapshot)
   loop 每個工作表
-    Parser -> Parser : detectLayout：找表頭列（題號類＋作答類表頭格，\n中文包含、英文以單字比對）→ 題號欄、作答欄；找不到 → 備援規則
+    Parser -> Parser : detectLayout：找表頭列（題號類＋作答類表頭格，\n中文包含、英文以單字比對）→ 題號欄、作答欄；\n同一表頭列、兩欄之間找敘述類表頭 → 敘述欄（可能沒有）；\n找不到表頭 → 備援規則（沒有敘述欄）
     Parser -> Parser : findQuestionCells：題號欄中的 1／1.／Q1／第1題／第一題…\n（值可能是字串或數字，先 normalizeCell；可縱向合併）
     loop 每個題號格
       Parser -> Parser : questionRowRange：到下一題號之前，\n排除分隔列與空白列
       Parser -> Parser : answerCellsIn：範圍內作答欄每個儲存格\n（合併取左上角，不看內容）
+      loop 每個作答格（補充：題目敘述）
+        Parser -> Parser : descriptionOf：作答格涵蓋列範圍（縱向合併含所有列）內敘述欄的非空儲存格，\n依列順序以換行串接（合併只取左上角一次）\n→ 顯示文字 text()（不做 NFKC）、去除前後空白、保留換行、超過 500 字截斷並標記；\n沒有敘述欄或空白 → 空字串（不是錯誤）
+      end
     end
   end
   Parser -> Parser : 檢查題號唯一、每題至少 1 個作答格、\n作答格不跨題、題數不超過 200
-  Parser --> Import : ParseResult（questions：題號、順序、作答格清單；\nlayouts：各工作表版面）
+  Parser --> Import : ParseResult（questions：題號、順序、作答格清單（含敘述）；\nlayouts：各工作表版面（含敘述欄））
   Import -> Import : 取得 AppState.activityLock\n（與開啟搶答等階段切換互斥）
   Import -> Phase : currentPhase()
   alt 等待鎖期間已開啟搶答
@@ -80,14 +83,14 @@ else 準備中
     Import -> Bank : replace(GuidedNotesImport)\n整批取代舊題目
     Import -> Import : 釋放 activityLock
     Import -> BC : broadcastQuestionsUpdated(summary)
-    par 只送老師連線（2 秒內）
-      BC -> TUI : 題號清單已更新
+    par 只送老師連線（2 秒內；學生不會收到題號或敘述）
+      BC -> TUI : 題號清單已更新（含各作答格敘述）
     else
-      BC -> TUI2 : 題號清單已更新
+      BC -> TUI2 : 題號清單已更新（含各作答格敘述）
     end
     Import --> API : ImportSummary
-    API --> TUI : 成功：試算表名稱、題數、作答格總數、\n題號清單與各題作答格位置、各工作表辨識版面
-    TUI --> T : 顯示題號清單與作答格數（「辨識細節」預設收合，\n展開可看作答格位置與題號欄／作答欄／表頭列），按鈕恢復可用
+    API --> TUI : 成功：試算表名稱、題數、作答格總數、\n題號清單與各題作答格位置及敘述、各工作表辨識版面
+    TUI --> T : 顯示題號清單、作答格數與各作答格敘述（純文字、保留換行、\n不渲染標籤；每題可收合；空白顯示「（無題目敘述）」；截斷時標示）；\n「辨識細節」預設收合，展開可看作答格位置與題號欄／作答欄／敘述欄／表頭列；\n按鈕恢復可用
   end
 end
 Import -> Import : finally：importInProgress = false\n（成功、ImportError、非預期例外、取消皆執行）

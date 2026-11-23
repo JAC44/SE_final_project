@@ -121,6 +121,21 @@ class SheetGrid:
             return ""
         return normalize_cell(row[c])
 
+    def text(self, r: int, c: int) -> str:
+        """顯示文字（題目敘述用）：不做 NFKC、不去除空白；"\\r\\n"、"\\r" 轉成 "\\n"。
+
+        None → ""；數字沿用 normalize_cell 的規則；超出範圍回 ""。cell() 不受影響，仍給題號與表頭辨識用。
+        """
+        if r < 0 or c < 0 or r >= len(self.values):
+            return ""
+        row = self.values[r]
+        if c >= len(row):
+            return ""
+        value = row[c]
+        if isinstance(value, str):
+            return value.replace("\r\n", "\n").replace("\r", "\n")
+        return normalize_cell(value)
+
     def merge_at(self, r: int, c: int) -> GridRange | None:
         for m in self.merges:
             if m.contains(r, c):

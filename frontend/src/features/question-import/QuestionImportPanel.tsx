@@ -33,7 +33,41 @@ function toFailure(err: unknown): ImportFailure {
 
 function describeLayout(layout: LayoutSummary): string {
   const header = layout.headerRow === null ? "無表頭列" : `表頭列 ${layout.headerRow}`;
-  return `${layout.sheetName}：${header}、題號欄 ${layout.numberColumn}、作答欄 ${layout.answerColumn}、辨識方式：${DETECTED_BY_LABELS[layout.detectedBy]}`;
+  const description = layout.descriptionColumn ? `敘述欄 ${layout.descriptionColumn}` : "未找到敘述欄";
+  return `${layout.sheetName}：${header}、題號欄 ${layout.numberColumn}、作答欄 ${layout.answerColumn}、辨識方式：${DETECTED_BY_LABELS[layout.detectedBy]}、${description}`;
+}
+
+export const NO_DESCRIPTION = "（無題目敘述）";
+export const TRUNCATED_NOTICE = "…（已截斷，只顯示前 500 字）";
+
+/** 每題一個預設展開的 details；敘述一律是 React 文字節點（不渲染任何標籤、Markdown 或網址）。 */
+function QuestionDescriptions({ summary }: { summary: ImportSummary }) {
+  return (
+    <div aria-label="題目敘述">
+      <h4>題目敘述</h4>
+      {summary.questions.map((q) => (
+        <details key={q.number} open>
+          <summary>{`題號 ${q.number} 的敘述`}</summary>
+          {q.answerCells.map((cell, i) => {
+            const detail = q.answerCellDetails?.find((d) => d.cell === cell);
+            return (
+              <div key={cell}>
+                <p>{`第 ${i + 1} 格（${cell}）`}</p>
+                {detail?.description ? (
+                  <p className="question-description" style={{ whiteSpace: "pre-wrap" }}>
+                    {detail.description}
+                  </p>
+                ) : (
+                  <p>{NO_DESCRIPTION}</p>
+                )}
+                {detail?.descriptionTruncated && <p>{TRUNCATED_NOTICE}</p>}
+              </div>
+            );
+          })}
+        </details>
+      ))}
+    </div>
+  );
 }
 
 export const LOCKED_REASON = "只有在「準備中」才能匯入題目";
@@ -195,6 +229,7 @@ function ImportedSummary({ summary }: { summary: ImportSummary }) {
           ))}
         </ul>
       </details>
+      <QuestionDescriptions summary={summary} />
     </div>
   );
 }

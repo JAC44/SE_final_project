@@ -33,6 +33,7 @@
 | `GridRange` | `start_row`、`end_row`、`start_col`、`end_col` | `int` | **0 起算、結束不含**（對應 `startRowIndex` 等） |
 
 - `SheetGrid.cell(r, c) -> str`：超出 `values` 範圍回 `""`；回傳 `normalize_cell()` 後的字串。
+- `SheetGrid.text(r, c) -> str`（[由 003 修訂](../003-question-descriptions/contracts/changes-to-002.md)）：給題目敘述用的顯示文字，不做 NFKC，`\r\n`／`\r` → `\n`。
 - `SheetGrid.merge_at(r, c) -> GridRange | None`：查詢覆蓋 (r, c) 的合併範圍。
 - `SheetGrid.last_row`：`max(len(values), max(m.end_row for m in merges))`。
 - `normalize_cell(v)`：`None` → `""`；`int` → `str(v)`；整數值的 `float`（`1.0`）→ `"1"`；其他數字 → `str(v)`；字串 → NFKC 後去除前後空白。
@@ -70,6 +71,7 @@
 | `number_column` | `int` | 題號欄（0 起算） |
 | `answer_column` | `int` | 作答欄（0 起算），必須在題號欄右側 |
 | `detected_by` | `"HEADER" \| "FALLBACK"` | |
+| `description_column` | `int \| None` | 敘述欄（0 起算），預設 `None`（[由 003 修訂](../003-question-descriptions/contracts/changes-to-002.md)） |
 
 ### Question
 
@@ -89,6 +91,8 @@
 | `sheet_name` | `str` | |
 | `cell` | `str` | A1，合併儲存格取左上角（`G11:H11` → `G11`） |
 | `sub_index` | `int` | 題內順序，1 起算 |
+| `description` | `str` | 題目敘述（純文字，最多 500 字，可為 `""`）（[由 003 修訂](../003-question-descriptions/contracts/changes-to-002.md)） |
+| `description_truncated` | `bool` | 原文超過 500 字時為 `True`（[由 003 修訂](../003-question-descriptions/contracts/changes-to-002.md)） |
 
 ### GuidedNotesImport
 
@@ -107,8 +111,8 @@
 | `title` | `str` | |
 | `question_count` | `int` | 題號數 |
 | `answer_cell_count` | `int` | 作答格總數 |
-| `questions` | `list[{number, answer_cells: list[str]}]` | `answer_cells` 為 `工作表!儲存格`，依題內順序 |
-| `layouts` | `list[SheetLayout]` | 辨識細節用 |
+| `questions` | `list[{number, answer_cells: list[str]}]` | `answer_cells` 為 `工作表!儲存格`，依題內順序；另新增 `answer_cell_details: list[{cell, description, description_truncated}]`（[由 003 修訂](../003-question-descriptions/contracts/changes-to-002.md)） |
+| `layouts` | `list[SheetLayout]` | 辨識細節用；另新增 `description_column`（欄字母或 `None`）（[由 003 修訂](../003-question-descriptions/contracts/changes-to-002.md)） |
 | `imported_at` | `datetime` | |
 
 ## 題庫與服務
