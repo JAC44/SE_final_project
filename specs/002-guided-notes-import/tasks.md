@@ -129,7 +129,7 @@ description: "Task list for 子功能 2 — 老師匯入 Guided Notes 題目"
 - [X] T042 機敏資料檢查：`git log -p` 與工作目錄搜尋 `private_key`、`BEGIN PRIVATE KEY`、`private_key_id` 為 0 筆（測試動態產生的金鑰不得被寫入 repo）；確認 `samples/` 三份 .xlsx 無個資
 - [X] T043 建立人工驗證**模板** `specs/002-guided-notes-import/manual-verification.md`：依 [quickstart.md](./quickstart.md) §3 列出 7 份試算表的準備檢查欄，§4 的 M1～M13 每列含「操作／預期結果／實際結果／通過或失敗／備註」，頂端留「執行者、日期、後端 commit、使用的服務帳戶 email（可公開）」欄位；**計時欄位**：M2 加「找到並複製 email 的秒數（須 ≤ 60 秒，SC-007）」、M4 與 M6 加「送出到顯示題號清單的秒數（須 ≤ 10 秒，SC-003）」、M4 加「其他老師分頁更新的秒數（須 ≤ 2 秒，FR-020）」；**所有結果與計時欄留空，不代填**
 - [X] T044 圖表與程式碼一致性驗證（constitution 原則 VIII）：依 [quickstart.md](./quickstart.md) §5 逐項比對 `diagrams/sf2-class.puml`、`diagrams/sf2-sequence.puml`、`diagrams/system-component.puml` 與實作（類別、方法、流程順序、旗標與鎖、Google Sheets／Drive API 相依），結果記錄於 `specs/002-guided-notes-import/diagram-consistency.md`；不一致時修正程式或更新 `.puml` 並執行 `java -jar plantuml.jar "./diagrams/*.puml"` 重新產生 PNG
-- [ ] T045 **【由人執行，不可由 AI 填寫】** 真實 Google 試算表人工驗證（constitution 原則 X）：由組員依 [quickstart.md](./quickstart.md) §1、§3 準備服務帳戶與 7 份試算表，實際操作 §4 的 M1～M13，在 `specs/002-guided-notes-import/manual-verification.md`（T043 的模板）逐列填寫實際結果、通過或失敗、備註與所有計時欄位，並填寫執行者與日期。AI 不得代為操作、推測或填寫任何結果。**此任務完成且全部通過前，不可合併子功能 2 的 PR**
+- [X] T045 **【由人執行，不可由 AI 填寫】** 真實 Google 試算表人工驗證（constitution 原則 X）：由組員依 [quickstart.md](./quickstart.md) §1、§3 準備服務帳戶與 7 份試算表，實際操作 §4 的 M1～M13，在 `specs/002-guided-notes-import/manual-verification.md`（T043 的模板）逐列填寫實際結果、通過或失敗、備註與所有計時欄位，並填寫執行者與日期。AI 不得代為操作、推測或填寫任何結果。**此任務完成且全部通過前，不可合併子功能 2 的 PR**
 
 ---
 
