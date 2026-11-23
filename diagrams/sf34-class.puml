@@ -58,7 +58,8 @@ class Answer <<作答（一個作答格的答案）>> {
 
 note bottom of Answer
   text：去除前後空白後保存，不可為空；
-  有長度上限（值於 plan 決定），超過即拒絕；
+  最多 200 字（以字元計，中文、全形標點、表情符號各 1 字），
+  超過即拒絕並指出是哪一格，不截斷；
   一律以純文字顯示（保留換行，不渲染標籤）
 end note
 
@@ -120,7 +121,7 @@ enum SubmitErrorCode <<送出錯誤代碼>> {
   ANSWERING_CLOSED : 搶答已結束，無法送出
   ALREADY_SUBMITTED : 本組已送出此題，不可修改
   INCOMPLETE_ANSWER : 有作答格未填寫
-  ANSWER_TOO_LONG : 作答超過長度上限
+  ANSWER_TOO_LONG : 作答格超過 200 字
   QUESTION_NOT_FOUND : 題號不存在
   CELL_COUNT_MISMATCH : 作答格數不符
 }
@@ -140,6 +141,7 @@ class ResultDecision <<判定>> {
 note right of ResultDecision
   預設：有提交 → rank 1 的組別；
   沒有提交 → 無人答對
+  每題一筆（題組不分作答格判定）；
   winnerGroup 只能是該題有送出的組別；
   「結果已公布」後固定
 end note
@@ -163,7 +165,9 @@ note right of ResultConfirmationService
   老師身分由 API 層檢查；
   在共用鎖內確認階段為「已結束」才可改選、標記；
   publish 呼叫 ActivityPhaseManager.publishResult()
-  （已結束 → 結果已公布），只轉換一次
+  （已結束 → 結果已公布），只轉換一次；
+  多個老師分頁改選同一題：依收到順序套用、後到者生效，
+  不因畫面過時而拒絕；公布以當下最新判定為準
 end note
 
 class ConfirmedResult <<確認結果（供子功能 5）>> {

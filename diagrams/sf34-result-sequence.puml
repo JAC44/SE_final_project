@@ -63,6 +63,10 @@ end
 note over SUI
   學生在「已結束」收不到任何判定變更
 end note
+note over TUI, TUI2
+  兩個老師分頁同時改選同一題：依伺服器收到順序套用，
+  後到者生效（不因畫面過時而拒絕），每次套用後同步所有老師分頁
+end note
 
 T -> TUI : 題 1 選擇「無人答對」
 TUI --> T : 確認提示
@@ -77,7 +81,7 @@ T -> TUI : 按「公布結果」
 TUI --> T : 確認提示（公布後不可再改選）
 TUI -> API : 公布結果（老師 token）
 API -> Confirm : publish()
-Confirm -> Phase : publishResult()（共用鎖內，已結束 → 結果已公布）
+Confirm -> Phase : publishResult()（共用鎖內，已結束 → 結果已公布；\n以當下最新判定為準）
 alt 目前不是「已結束」（例如另一個老師分頁已公布）
   Phase --> Confirm : 拒絕（目前階段）
   Confirm --> API : 拒絕

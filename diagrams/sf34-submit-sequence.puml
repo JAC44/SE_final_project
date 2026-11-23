@@ -54,7 +54,7 @@ alt 不是「搶答中」
   API --> SUI : 「搶答尚未開始，無法送出」或「搶答已結束，無法送出」
 else 搶答中
   Submit -> QB : 題 1 存在？作答格數 = 2？
-  Submit -> Submit : 每格去除前後空白後非空、未超過上限
+  Submit -> Submit : 每格去除前後空白後非空、不超過 200 字
   alt 有空白作答格或只送部分作答格
     Submit --> API : INCOMPLETE_ANSWER（未填寫的作答格）／CELL_COUNT_MISMATCH
     API --> SUI : 指出未填寫的作答格，本組仍為未送出
