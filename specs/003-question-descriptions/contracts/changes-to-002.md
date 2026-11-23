@@ -41,6 +41,29 @@
 | FR-013 | 「系統 MUST NOT 匯入題目敘述，題目僅以題號表示」→ 改由 003 匯入每個作答格的敘述；其餘（一題一題號、至少一個作答格、簡答題）不變 |
 | Key Entities「題目」「作答格」 | 「不含題目敘述」→ 敘述記錄在作答格上 |
 
+## 4-1. samples/README.md
+
+| 位置 | 修訂 |
+|------|------|
+| 「預期辨識結果」欄 | 補上三份範本辨識出的敘述欄：題組版 `C`、單題版 `C`、格式變化版 `B`；加註「由 003 修訂」（tasks T028） |
+
+範本 .xlsx 本身不修改。
+
+## 「由 003 修訂」標註總表（共 10 處，tasks T029 核對）
+
+| # | 檔案 | 位置 |
+|---|------|------|
+| 1 | `spec.md` | FR-013 |
+| 2 | `spec.md` | Key Entities「題目（Question）」 |
+| 3 | `spec.md` | Key Entities「作答格（Answer Cell）」 |
+| 4 | `data-model.md` | `SheetGrid.text` |
+| 5 | `data-model.md` | `SheetLayout.description_column` |
+| 6 | `data-model.md` | `AnswerCell.description`／`description_truncated`（表格 2 行） |
+| 7 | `data-model.md` | `ImportSummary` 的 `answer_cell_details` 與 `description_column`（表格 2 行） |
+| 8 | `contracts/http-api.md` | `ImportSummary` 修訂說明 |
+| 9 | `contracts/websocket.md` | `questions_updated` 修訂說明 |
+| 10 | `samples/README.md` | 敘述欄說明（實作階段 T028 加入） |
+
 ## 5. 未修訂（確認不受影響）
 
 - `contracts/sheets-gateway.md`：讀取方式不變（`FORMATTED_VALUE` 已含敘述文字）。

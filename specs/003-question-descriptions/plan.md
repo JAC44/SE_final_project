@@ -92,14 +92,25 @@ specs/003-question-descriptions/
 ├── data-model.md        # 新增與修改的欄位
 ├── quickstart.md        # 自動測試、人工驗證模板、圖表一致性檢查
 ├── contracts/
-│   ├── changes-to-002.md   # 對 specs/002 http-api、websocket、data-model 的變更總表
+│   ├── changes-to-002.md   # 對 specs/002 http-api、websocket、data-model、spec、samples/README 的變更總表
 │   ├── http-api.md         # ImportSummary 新版範例
 │   └── websocket.md        # questions_updated 新版範例
 ├── checklists/requirements.md
-└── tasks.md             # /speckit-tasks 產生
+├── tasks.md             # /speckit-tasks 產生
+│   # 以下由 implement 階段建立
+├── regression-baseline.md   # T001／T032：既有測試數量基準與回歸結果
+├── revision-check.md        # T029：10 處「由 003 修訂」核對
+├── manual-verification.md   # T033 模板；T034 由人填寫
+└── diagram-consistency.md   # T035：圖表與程式碼一致性
 ```
 
-另外修改 `specs/002-guided-notes-import/` 中受影響的段落（spec FR-013 與 Key Entities、data-model、contracts/http-api、contracts/websocket），皆標註「由 003 修訂」。
+另外修改 `specs/002-guided-notes-import/` 中受影響的段落，皆標註「由 003 修訂」：
+- spec FR-013 與 Key Entities；
+- data-model；
+- contracts/http-api、contracts/websocket；
+- 實作階段再加上 `samples/README.md`。
+
+完整清單見 `contracts/changes-to-002.md`。
 
 ### Source Code (repository root)
 
@@ -113,18 +124,23 @@ backend/
 │       └── guided_notes_parser.py  # 修改：is_description_header、find_header、_description_of、MAX_DESCRIPTION_LENGTH
 └── tests/
     ├── unit/
-    │   ├── test_question_descriptions.py   # 新增：範本敘述、程式建立的表單、關鍵字、截斷
-    │   └── test_spreadsheet_model.py       # 不修改；SheetGrid.text() 測試放在新檔
+    │   ├── test_question_descriptions.py              # 新增：保留原文、範本敘述、程式建立的表單、關鍵字、截斷
+    │   ├── test_question_summary_descriptions.py      # 新增：摘要新欄位（answerCellDetails、descriptionColumn）
+    │   ├── test_question_descriptions_performance.py  # 新增：100 題解析＋摘要 < 2 秒（SC-008）
+    │   └── test_spreadsheet_model.py                  # 不修改；SheetGrid.text() 測試放在新檔
     ├── api/
-    │   └── test_questions_api.py           # 只修訂兩個完全相等的預期值（由 003 修訂）
+    │   ├── test_questions_api.py                      # 只修訂兩個完全相等的預期值（由 003 修訂）
+    │   └── test_question_descriptions_api.py          # 新增：無敘述欄、敘述全空、只有圖片仍可匯入
     └── ws/
-        └── test_question_descriptions_ws.py # 新增：老師收到敘述、學生收不到
+        └── test_question_descriptions_ws.py           # 新增：老師收到敘述、學生收不到
 
 frontend/src/
+├── vite-env.d.ts                                        # 可能新增：`?raw` 匯入的型別（/// <reference types="vite/client" />）
 ├── api/types.ts                                         # 修改：AnswerCellSummary、answerCellDetails?、descriptionColumn?
 └── features/question-import/
     ├── QuestionImportPanel.tsx                          # 修改：題目敘述區塊、版面說明加敘述欄
-    └── QuestionDescriptions.test.tsx                    # 新增：純文字顯示、換行、收合、無敘述、截斷、同步、無 dangerouslySetInnerHTML
+    ├── QuestionDescriptions.test.tsx                    # 新增：純文字顯示、換行、收合、無敘述、截斷、同步
+    └── noUnsafeHtml.test.ts                             # 新增：原始碼不含 dangerouslySetInnerHTML／innerHTML、無 Markdown／HTML 套件
 ```
 
 **Structure Decision**：沿用子功能 1、2 的 `backend/` ＋ `frontend/` 結構；不新增模組或套件，變更集中在資料模型、解析器與匯入畫面。
