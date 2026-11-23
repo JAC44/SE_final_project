@@ -40,7 +40,7 @@ node "本機伺服器" {
     [匯入服務\nGuidedNotesImportService] as NotesReader
     [試算表閘道\nSheetsGateway\n（服務帳戶身分）] as Gateway
     [服務帳戶設定\nServiceAccountConfig\n（啟動時載入，金鑰不外洩）] as SaConfig
-    [題號與作答格動態辨識\nGuidedNotesParser] as Detector
+    [題號、作答格與題目敘述動態辨識\nGuidedNotesParser] as Detector
     [題庫\nQuestionBank\n（實作 QuestionCountProvider）] as QBank
   }
   package "子功能 3：搶答流程" as SF3 {
@@ -78,7 +78,7 @@ SJoin ..> SessionProv : 建立學生身分
 SessionProv --> SyncClient : 持有（全頁唯一一個）
 TConsole ..> SessionProv : 訂閱階段
 SActivity ..> SessionProv : 訂閱階段
-TImport ..> SessionProv : 訂閱題號清單\n（questions_updated，只有老師）
+TImport ..> SessionProv : 訂閱題號清單與敘述\n（questions_updated，只有老師）
 
 HttpApi --> Auth
 HttpApi --> Groups
@@ -103,7 +103,7 @@ Broadcaster --> RtChannel : 推送階段變更；\n題號清單更新（question
 Phase ..> QBank : 查詢題目數（開啟條件，\n經 QuestionCountProvider 介面）
 
 NotesReader --> Gateway : 讀取試算表內容／確認編輯權限
-NotesReader --> Detector : 解析題號與作答格
+NotesReader --> Detector : 解析題號、作答格與題目敘述
 NotesReader --> QBank : 全部成功才整批取代
 NotesReader ..> Phase : 確認「準備中」（共用鎖內）
 NotesReader --> Broadcaster : 通知老師題號清單更新
@@ -134,7 +134,7 @@ note bottom of SF1
 end note
 
 note bottom of SF2
-  子功能 2：已完成
+  子功能 2：已完成（補充：題目敘述，規格中）
   子功能 3–5 套件為後續預留
 end note
 @enduml
