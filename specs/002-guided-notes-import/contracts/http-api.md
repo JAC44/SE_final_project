@@ -29,6 +29,10 @@
 - `headerRow` 為畫面用的 1 起算列號（備援時為 `null`）；欄以字母表示。
 - 不含試算表 ID、題目敘述或任何憑證資訊。
 
+> **[由 003 修訂](../003-question-descriptions/contracts/changes-to-002.md)**：`questions[]` 新增 `answerCellDetails`（`{cell, description, descriptionTruncated}`），`layouts[]` 新增 `descriptionColumn`；
+> `ImportSummary` 因此**含各作答格的題目敘述**（純文字，只給老師），不再適用上一行「不含題目敘述」。既有欄位、端點與錯誤不變。
+> 新版範例見 `specs/003-question-descriptions/contracts/http-api.md`。
+
 ## GET `/api/questions/import-status`
 
 進入匯入畫面時取得服務帳戶資訊與目前題庫（User Story 3）。

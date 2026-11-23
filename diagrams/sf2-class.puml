@@ -46,7 +46,8 @@ class SheetGrid <<工作表內容>> {
   +index: int
   +values: 不規則二維陣列（str | number）
   +merges: List<GridRange>
-  +cell(r, c): String
+  +cell(r, c): String（NFKC，題號／表頭用）
+  +text(r, c): String（補充：顯示文字，不做 NFKC，敘述用）
   +mergeAt(r, c): GridRange [0..1]
   +lastRow(): int
 }
@@ -127,7 +128,8 @@ class SheetLayout <<工作表版面>> {
 class GuidedNotesParser <<題號與作答格動態辨識（模組函式 parse + 內部 SheetParser）>> {
   +parse(snapshot: SpreadsheetSnapshot): ParseResult
   +parseNumber(text: String): int [0..1]
-  +classifyHeader(text: String): number | answer | description [0..1]
+  +classifyHeader(text: String): number | answer [0..1]（不變）
+  +isDescriptionHeader(text: String): bool（補充）
   -findHeader(): (表頭列, 題號欄, 作答欄, 敘述欄 [0..1]) [0..1]
   -findFallback(): (起始列, 題號欄, 作答欄) [0..1]
   -rowKind(r, 題號欄): CONTENT | BLANK | SEPARATOR
@@ -156,7 +158,7 @@ note right of GuidedNotesParser
       Prompt／Stem 以單字比對；已判定為題號類或作答類的格不採用；取最左側）；
      備援辨識的工作表沒有敘述欄。作答格敘述＝作答格涵蓋列範圍（縱向合併時含所有列）內
      敘述欄的非空儲存格，依列順序以換行串接（合併只取左上角一次，避免重複）；
-     取顯示文字，去除前後空白、保留換行，超過上限截斷並標記；
+     取 text()（不做 NFKC），去除前後空白、保留換行，超過 500 字截斷並標記；
      缺少敘述欄或空白 → 空字串，不算錯誤；敘述不影響 1–5 的結果
   錯誤：NO_QUESTIONS_FOUND、CONTENT_MISMATCH（題目沒有作答格、
   題號重複（以題號數值判斷）、題號欄有無法辨識的內容、作答格跨越兩題、超過 200 題）
@@ -189,7 +191,7 @@ note bottom of AnswerCell
   合併儲存格以左上角記錄（例如 G11:H11 → G11）；
   subIndex 為題內由上而下的順序（題組的第 1、2 小題）；
   description 只存純文字（不含格式、連結、圖片），
-  長度上限由 plan 決定，畫面一律以純文字顯示、不渲染標籤
+  最多 500 字（MAX_DESCRIPTION_LENGTH），畫面一律以純文字顯示、不渲染標籤
 end note
 
 class GuidedNotesImport <<匯入結果>> {
@@ -213,7 +215,8 @@ class ImportSummary <<匯入摘要（給老師畫面）>> {
 
 class QuestionSummary <<題號摘要>> {
   +number: String
-  +answerCells: List<AnswerCellSummary>
+  +answerCells: List<String>（不變：工作表!儲存格）
+  +answerCellDetails: List<AnswerCellSummary>（補充，順序同 answerCells）
 }
 
 class AnswerCellSummary <<作答格摘要（補充）>> {
