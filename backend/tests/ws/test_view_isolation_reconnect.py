@@ -9,19 +9,28 @@ from tests.answering_helpers import bearer
 from tests.isolation import (
     GROUPS,
     assert_student_isolated,
+    assert_teacher_view,
     build_scenario,
     submit_marked_answers,
 )
 
-PHASES = [ActivityPhase.PREPARING, ActivityPhase.ANSWERING, ActivityPhase.ENDED]
+PHASES = [
+    ActivityPhase.PREPARING,
+    ActivityPhase.ANSWERING,
+    ActivityPhase.ENDED,
+    ActivityPhase.RESULT_PUBLISHED,  # T038 擴充
+]
 
 
 def prepare(client, state, phase: ActivityPhase):
-    """PREPARING：尚無提交；ANSWERING、ENDED：三組都已送出帶標記的答案（ENDED 由老師以 HTTP 結束）。"""
+    """PREPARING：尚無提交；其餘階段：三組都已送出帶標記的答案，老師以 HTTP 依序結束、公布。"""
     scenario = build_scenario(state, phase=ActivityPhase.ANSWERING)
     submit_marked_answers(client, state, scenario)
-    if phase is ActivityPhase.ENDED:
+    if phase in (ActivityPhase.ENDED, ActivityPhase.RESULT_PUBLISHED):
         r = client.post("/api/activity/phase/end-answering", headers=bearer(scenario.teacher))
+        assert r.status_code == 200
+    if phase is ActivityPhase.RESULT_PUBLISHED:
+        r = client.post("/api/activity/phase/publish-result", headers=bearer(scenario.teacher))
         assert r.status_code == 200
     return scenario
 
@@ -80,3 +89,22 @@ def test_new_member_joining_by_group_code_gets_isolated_snapshot(client, state, 
         assert [s["questionNumber"] for s in snapshot["view"]["ownSubmissions"]] == ["1", "2", "3", "4"]
     scenario.session_ids.add(token)
     assert_student_isolated(snapshot, phase=phase.name, group=group, scenario=scenario)
+
+
+@pytest.mark.parametrize("phase", PHASES, ids=lambda p: p.name)
+def test_teacher_reauth_snapshot_equals_get_view_and_matches_the_phase_structure(
+    client, state, phase
+):
+    scenario = fresh_preparing(state) if phase is ActivityPhase.PREPARING else prepare(client, state, phase)
+    token = scenario.teacher.session_id
+    with client.websocket_connect("/ws") as ws:
+        ws.send_json({"type": "auth", "token": token})
+        ws.receive_json()
+        ws.close(code=1006)
+
+    with ExitStack() as stack:
+        _, snapshot = first_snapshot(client, stack, token)
+        http = client.get("/api/view", headers={"Authorization": f"Bearer {token}"})
+    assert snapshot["phase"] == phase.name
+    assert snapshot["view"] == http.json()["view"]
+    assert_teacher_view(snapshot, phase=phase.name, scenario=scenario)

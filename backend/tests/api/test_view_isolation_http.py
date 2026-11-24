@@ -34,6 +34,47 @@ def test_get_view_is_isolated_in_every_phase(client, state, marked, phase, group
     assert_student_isolated(body, phase=phase.name, group=group, scenario=marked)
 
 
+# ------------------------------- T038：擴充到「結果已公布」與老師端四個階段（真實的階段轉換）
+
+from tests.isolation import assert_teacher_view, play_to  # noqa: E402
+
+ALL_PHASES = list(ActivityPhase)
+
+
+@pytest.mark.parametrize("phase", ALL_PHASES, ids=lambda p: p.name)
+@pytest.mark.parametrize("group", GROUPS)
+def test_get_view_student_matrix_covers_every_phase(client, state, phase, group):
+    scenario = build_scenario(state, phase=ActivityPhase.PREPARING)
+    play_to(client, state, scenario, phase)
+    r = client.get("/api/view", headers=bearer(scenario.students[group]))
+    assert r.status_code == 200
+    assert r.json()["view"]["phase"] == phase.name
+    assert_student_isolated(r.json(), phase=phase.name, group=group, scenario=scenario)
+
+
+@pytest.mark.parametrize("phase", ALL_PHASES, ids=lambda p: p.name)
+def test_get_view_teacher_matrix_covers_every_phase(client, state, phase):
+    scenario = build_scenario(state, phase=ActivityPhase.PREPARING)
+    play_to(client, state, scenario, phase)
+    r = client.get("/api/view", headers=bearer(scenario.teacher))
+    assert r.status_code == 200
+    assert_teacher_view(r.json(), phase=phase.name, scenario=scenario)
+
+
+def test_responses_of_result_endpoints_are_isolated_for_the_teacher(client, state):
+    scenario = build_scenario(state, phase=ActivityPhase.PREPARING)
+    play_to(client, state, scenario, ActivityPhase.ENDED)
+    r = client.post(
+        "/api/results/decisions",
+        json={"questionNumber": "1", "kind": "WINNER", "winnerGroup": "Group2"},
+        headers=bearer(scenario.teacher),
+    )
+    assert r.status_code == 200
+    text = str(r.json())
+    for forbidden in ("submittedBy", "receivedSeq", "SECRET", "sessionToken"):
+        assert forbidden not in text
+
+
 def test_get_view_requires_a_valid_token(client):
     assert client.get("/api/view").status_code == 401
     assert client.get("/api/view", headers={"Authorization": "Bearer nope"}).status_code == 401
@@ -91,8 +132,6 @@ def test_failed_submit_responses_are_isolated(client, state):
     assert_student_isolated(r.json(), phase="ENDED", group="Group2", scenario=scenario)
 
 
-# 老師專用端點在階段 2（T036）實作前不存在（404）；實作後移除 xfail
-@pytest.mark.xfail(strict=True, reason="T036 之前沒有 POST /api/results/decisions")
 def test_student_cannot_set_decisions(client, state):
     scenario = build_scenario(state, phase=ActivityPhase.ENDED)
     r = client.post(
@@ -104,7 +143,6 @@ def test_student_cannot_set_decisions(client, state):
     assert r.json()["error"]["code"] == "FORBIDDEN"
 
 
-@pytest.mark.xfail(strict=True, reason="T036 之前沒有 POST /api/activity/phase/publish-result")
 def test_student_cannot_publish_results(client, state):
     scenario = build_scenario(state, phase=ActivityPhase.ENDED)
     r = client.post(

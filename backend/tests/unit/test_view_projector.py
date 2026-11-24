@@ -258,9 +258,137 @@ def test_preparing_view_is_exactly_three_keys_even_with_submissions_in_the_book(
     }
 
 
+# ---------------------------------------------------------------- US4：老師作答狀況（T028）
+
+
+@pytest.fixture
+def board_state(client, state):
+    """題組版、Group2 先送出題 1、Group1 後送出題 1、Group3 只送出題 3；階段為搶答中。"""
+    scenario = build_scenario(state)
+    def post(group, number, answers):
+        r = client.post(
+            "/api/answers",
+            json={"questionNumber": number, "answers": answers},
+            headers={"Authorization": f"Bearer {scenario.students[group].session_id}"},
+        )
+        assert r.status_code == 200, r.text
+
+    post("Group2", "1", ["二-1", "二-2"])
+    post("Group1", "1", ["一-1", "一-2"])
+    post("Group3", "3", ["三-3"])
+    return scenario
+
+
+@pytest.mark.parametrize("phase", [ActivityPhase.ANSWERING, ActivityPhase.ENDED], ids=lambda p: p.name)
+def test_teacher_view_groups_include_every_group_in_list_order(state, board_state, phase):
+    set_phase(state, phase)
+    view = state.view_projector.project(board_state.teacher)
+    expected = [g.code for g in state.group_registry.list_with_member_counts()]
+    assert view["groups"] == expected
+    assert "Group10" in view["groups"]  # 成員數 0 的組也在
+    assert state.session_registry.member_count("Group10") == 0
+
+
+@pytest.mark.parametrize("phase", [ActivityPhase.ANSWERING, ActivityPhase.ENDED], ids=lambda p: p.name)
+def test_teacher_board_follows_question_order_and_rank_order(state, board_state, phase):
+    set_phase(state, phase)
+    view = state.view_projector.project(board_state.teacher)
+    board = view["board"]
+    assert [b["question"]["number"] for b in board] == ["1", "2", "3", "4"]
+    for entry in board:
+        assert set(entry) == {"question", "submissions"}
+        assert set(entry["question"]) == {"number", "cellCount", "cells"}
+        assert entry["question"]["cells"][0]["description"]  # 題目敘述一併提供
+
+    q1, q2, q3, q4 = (b["submissions"] for b in board)
+    assert q1 == [
+        {"group": "Group2", "rank": 1, "answers": ["二-1", "二-2"]},
+        {"group": "Group1", "rank": 2, "answers": ["一-1", "一-2"]},
+    ]
+    assert q2 == [] and q4 == []
+    assert q3 == [{"group": "Group3", "rank": 1, "answers": ["三-3"]}]
+
+
+def test_teacher_answering_view_has_exactly_the_documented_keys(state, board_state):
+    view = state.view_projector.project(board_state.teacher)
+    assert set(view) == {"role", "phase", "groups", "board"}
+    assert view["role"] == "teacher" and view["phase"] == "ANSWERING"
+    text = json.dumps(view)
+    for forbidden in ("submittedBy", "receivedSeq", "decisions", "results"):
+        assert forbidden not in text
+    for session_id in board_state.session_ids:
+        assert session_id not in text
+
+
 def test_no_view_contains_submitted_by_or_received_seq_in_any_phase(state, marked):
     for phase in MATRIX_PHASES:
         set_phase(state, phase)
         for student in marked.students.values():
             text = json.dumps(state.view_projector.project(student))
             assert "submittedBy" not in text and "receivedSeq" not in text
+
+
+# ------------------------------- T038：矩陣擴充到「結果已公布」與老師端四個階段（真實的階段轉換）
+
+from tests.isolation import assert_teacher_view, play_to  # noqa: E402
+
+ALL_PHASES = list(ActivityPhase)
+
+
+def played(client, state, phase):
+    scenario = build_scenario(state, phase=ActivityPhase.PREPARING)
+    play_to(client, state, scenario, phase)
+    assert state.activity.phase is phase
+    return scenario
+
+
+@pytest.mark.parametrize("phase", ALL_PHASES, ids=lambda p: p.name)
+@pytest.mark.parametrize("group", GROUPS)
+def test_student_matrix_with_real_transitions_covers_every_phase(client, state, phase, group):
+    scenario = played(client, state, phase)
+    view = state.view_projector.project(scenario.students[group])
+    assert view["phase"] == phase.name
+    assert_student_isolated(view, phase=phase.name, group=group, scenario=scenario)
+
+
+@pytest.mark.parametrize("group", GROUPS)
+def test_published_student_view_has_every_groups_answers_and_ranks(client, state, group):
+    scenario = played(client, state, ActivityPhase.RESULT_PUBLISHED)
+    view = state.view_projector.project(scenario.students[group])
+    assert set(view) == {"role", "phase", "group", "results"}
+    assert [r["question"]["number"] for r in view["results"]] == ["1", "2", "3", "4"]
+    for result in view["results"]:
+        number = result["question"]["number"]
+        assert [(s["group"], s["rank"]) for s in result["submissions"]] == [
+            ("Group1", 1),
+            ("Group2", 2),
+            ("Group3", 3),
+        ]
+        for s in result["submissions"]:
+            assert set(s["answers"]) == {marker(s["group"], number)}
+        assert result["decision"] == {"kind": "WINNER", "winnerGroup": "Group1"}  # 預設：最早提交
+        assert all(c["description"] for c in result["question"]["cells"])
+
+
+@pytest.mark.parametrize("phase", ALL_PHASES, ids=lambda p: p.name)
+def test_teacher_matrix_covers_every_phase(client, state, phase):
+    scenario = played(client, state, phase)
+    view = state.view_projector.project(scenario.teacher)
+    assert_teacher_view(view, phase=phase.name, scenario=scenario)
+
+
+def test_teacher_ended_view_has_default_decisions_in_question_order(client, state):
+    scenario = played(client, state, ActivityPhase.ENDED)
+    view = state.view_projector.project(scenario.teacher)
+    assert view["decisions"] == [
+        {"questionNumber": n, "kind": "WINNER", "winnerGroup": "Group1", "isDefault": True}
+        for n in ("1", "2", "3", "4")
+    ]
+
+
+def test_teacher_published_view_keeps_the_board_next_to_the_results(client, state):
+    scenario = played(client, state, ActivityPhase.RESULT_PUBLISHED)
+    view = state.view_projector.project(scenario.teacher)
+    assert view["results"] == state.view_projector.project(scenario.students["Group1"])["results"]
+    assert "decisions" not in view
+    assert [len(b["submissions"]) for b in view["board"]] == [3, 3, 3, 3]

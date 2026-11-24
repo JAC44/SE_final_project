@@ -14,6 +14,7 @@ from app.services.teacher_auth import TeacherAuthService
 from app.services.question_bank import QuestionBank
 from app.services.question_count import QuestionCountProvider
 from app.services.session_registry import SessionRegistry
+from app.services.result_confirmation import ResultConfirmationService, ResultDecisionBook
 from app.services.submission_book import SubmissionBook
 from app.services.submission_service import SubmissionService
 from app.services.view_projector import ViewProjector
@@ -34,6 +35,8 @@ class AppState:
         self.answer_broadcaster = AnswerBroadcaster(self)
         self.submission_book = SubmissionBook(self._question_numbers)
         self.submission_service = SubmissionService(self)
+        self.decision_book = ResultDecisionBook()
+        self.result_service = ResultConfirmationService(self)
         self.question_bank = QuestionBank()
         self.question_count_provider: QuestionCountProvider = self.question_bank
         self.activity_lock = asyncio.Lock()

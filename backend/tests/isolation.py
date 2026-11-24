@@ -73,6 +73,26 @@ def submit_marked_answers(client, state, scenario: Scenario) -> None:
             assert r.status_code == 200, r.text
 
 
+def advance(client, scenario: Scenario, action: str) -> None:
+    """老師以 HTTP 轉換階段（open-answering、end-answering、publish-result）。"""
+    r = client.post(f"/api/activity/phase/{action}", headers=bearer(scenario.teacher))
+    assert r.status_code == 200, r.text
+
+
+def play_to(client, state, scenario: Scenario, phase: ActivityPhase) -> None:
+    """從準備中的場景用真實轉換（含判定掛鉤）走到 phase。搶答中之後三組都已送出帶標記的答案。"""
+    if phase is ActivityPhase.PREPARING:
+        return
+    advance(client, scenario, "open-answering")
+    submit_marked_answers(client, state, scenario)
+    if phase is ActivityPhase.ANSWERING:
+        return
+    advance(client, scenario, "end-answering")
+    if phase is ActivityPhase.ENDED:
+        return
+    advance(client, scenario, "publish-result")
+
+
 def assert_student_isolated(payload, *, phase: str, group: str, scenario: Scenario) -> None:
     """payload 是學生收到的任何 JSON。phase 為該份資料所屬的階段名稱。"""
     text = json.dumps(payload, ensure_ascii=False)
@@ -95,4 +115,48 @@ def assert_student_isolated(payload, *, phase: str, group: str, scenario: Scenar
         assert "SECRET" not in text  # 連本組答案也沒有（clarify Q2）
         for other in scenario.others(group):
             assert other not in text
-    # RESULT_PUBLISHED 的矩陣在 T038 擴充：只有 ALWAYS_FORBIDDEN_KEYS 適用
+    elif phase == "RESULT_PUBLISHED":
+        # 公布後：每題的判定、各組答案與 rank 都公開；仍不得有 ALWAYS_FORBIDDEN_KEYS（上方已檢查）
+        view = payload.get("view", payload) if isinstance(payload, dict) else payload
+        assert "results" in view
+        assert "awaitingConfirmation" not in view
+        for result in view["results"]:
+            assert set(result) == {"question", "decision", "submissions"}
+            assert set(result["decision"]) == {"kind", "winnerGroup"}
+            for submission in result["submissions"]:
+                assert set(submission) == {"group", "rank", "answers"}
+
+
+TEACHER_KEYS = {
+    "PREPARING": {"role", "phase"},
+    "ANSWERING": {"role", "phase", "groups", "board"},
+    "ENDED": {"role", "phase", "groups", "board", "decisions"},
+    "RESULT_PUBLISHED": {"role", "phase", "groups", "board", "results"},
+}
+
+
+def assert_teacher_view(payload, *, phase: str, scenario: Scenario) -> None:
+    """payload 可以是 view，或含 view 的訊息／回應。老師任何階段都看不到 submittedBy、receivedSeq 與位置資訊。"""
+    view = payload["view"] if isinstance(payload, dict) and "view" in payload else payload
+    assert view["role"] == "teacher"
+    assert view["phase"] == phase
+    assert set(view) == TEACHER_KEYS[phase]
+    text = json.dumps(view, ensure_ascii=False)
+    assert not (all_keys(view) & ALWAYS_FORBIDDEN_KEYS), all_keys(view) & ALWAYS_FORBIDDEN_KEYS
+    for session_id in scenario.session_ids:
+        assert session_id not in text
+    if phase == "PREPARING":
+        assert "SECRET" not in text
+    if phase in ("ANSWERING", "ENDED", "RESULT_PUBLISHED"):
+        assert view["groups"]  # 含所有組別
+        for entry in view["board"]:
+            assert set(entry) == {"question", "submissions"}
+            for submission in entry["submissions"]:
+                assert set(submission) == {"group", "rank", "answers"}
+    if phase == "ENDED":
+        for d in view["decisions"]:
+            assert set(d) == {"questionNumber", "kind", "winnerGroup", "isDefault"}
+    if phase == "RESULT_PUBLISHED":
+        assert [r["question"]["number"] for r in view["results"]] == [
+            e["question"]["number"] for e in view["board"]
+        ]

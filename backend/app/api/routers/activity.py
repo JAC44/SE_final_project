@@ -6,8 +6,6 @@ from app.state import AppState, get_state
 
 router = APIRouter(prefix="/api/activity")
 
-# 預留：POST /api/activity/phase/publish-result 由子功能 4 提供
-
 
 @router.get("/phase", response_model=PhaseResponse, dependencies=[Depends(get_current_session)])
 async def get_phase(state: AppState = Depends(get_state)):
@@ -34,4 +32,14 @@ async def open_answering(state: AppState = Depends(get_state)):
 )
 async def end_answering(state: AppState = Depends(get_state)):
     result = await state.phase_manager.end_answering()
+    return PhaseChangeResponse(accepted=result.accepted, phase=result.phase.name)
+
+
+@router.post(
+    "/phase/publish-result",
+    response_model=PhaseChangeResponse,
+    dependencies=[Depends(require_teacher)],
+)
+async def publish_result(state: AppState = Depends(get_state)):
+    result = await state.result_service.publish()
     return PhaseChangeResponse(accepted=result.accepted, phase=result.phase.name)

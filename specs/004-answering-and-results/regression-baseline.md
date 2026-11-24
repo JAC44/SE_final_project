@@ -89,3 +89,30 @@
 |------|------|----------------|
 | 後端測試 | 421 passed | **603 passed、2 xfailed** |
 | 既有測試的修訂 | — | 只有 E2、E3、E4、E5 四個檔案；E1 未動，`test_no_publish_result_endpoint` 仍通過（`publish-result` 仍是 404） |
+
+## 階段 2 紅燈紀錄（T028–T039）
+
+同階段 1 的做法：先建立只含 `raise NotImplementedError("T034")` 的暫時樁（`ResultDecisionBook`、`ResultConfirmationService`，並掛在 `AppState`），再第一次執行。
+
+| 任務 | 測試群組 | 第一次執行的結果 | 失敗原因 |
+|------|----------|------------------|----------|
+| T028 | `test_view_projector.py`（老師作答狀況） | 5 failed（其餘 29 個既有／階段 1 測試通過） | `KeyError: 'groups'`、`KeyError: 'board'`、老師 ANSWERING view 鍵集合只有 `{role, phase}` |
+| T028 | `test_teacher_board.py` | 2 failed、1 passed | `KeyError: 'board'`；通過的是「snapshot 保留 groups 成員數」守門測試 |
+| T030 | `test_result_decisions.py` | 19 failed（全部） | `NotImplementedError: T034`（含 `'NotImplementedError' object has no attribute 'changed'`） |
+| T031 | `test_results_api.py` | 26 failed（全部） | 全部 `404 Not Found`：兩個端點不存在 |
+| T032 | `test_result_push.py` | 4 failed（全部） | `KeyError: 'decisions'`、`POST /api/results/decisions`、`publish-result` 回 404 |
+| T033 | E1 `test_publish_result_requires_ended` | 1 failed | `assert 404 == 409`（端點尚不存在） |
+| T038 | 隔離矩陣擴充（老師 × 四階段、學生 × 結果已公布） | **沒有紅燈** | 見下方說明 |
+| T039 | `test_refresh_consistency.py` | **沒有紅燈**（11 passed） | 見下方說明 |
+
+**T038、T039 沒有紅燈的原因**：這兩組測試寫在 T037 之後。`ViewProjector` 的老師與公布結果投影在 T029、T037 已經實作，所以測試一開始就是綠燈。
+為證明它們會抓到外洩，做了突變 (j)：(j1) 老師準備中多回傳 `groups`／`board` → 6 個轉紅；(j1b) 老師搶答中多回傳 `decisions` → 6 個轉紅；
+(j2) 學生已結束階段多回傳本組作答 → 25 個轉紅，涵蓋單元、HTTP、WebSocket 重連、WebSocket 推送四條通道。
+
+## 階段 2 完成後的結果（T028–T039）
+
+| 項目 | 階段 1 | 階段 2 完成後 |
+|------|--------|----------------|
+| 後端測試 | 603 passed、2 xfailed | **722 passed**（新增 119 個；兩個 `xfail(strict)` 已於 T036 移除並轉為一般測試） |
+| 前端測試 | 91 passed | 91 passed（未動） |
+| 既有測試的修訂 | E2–E5 | 另有 E1：`test_no_publish_result_endpoint` → `test_publish_result_requires_ended`（`# 由 004 修訂`）。E2–E5 的檔案相對階段 1 的 commit 沒有任何變動 |

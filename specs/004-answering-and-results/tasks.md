@@ -141,8 +141,8 @@
 
 **Independent Test**：兩個老師連線，三組依序送出，兩個老師都在 2 秒內收到更新且順位正確。
 
-- [ ] T028 [P] [US4] 在 `backend/tests/unit/test_view_projector.py` 與新檔 `backend/tests/ws/test_teacher_board.py` 撰寫：老師 ANSWERING view 的 `groups` 含所有組別（含成員數 0 的組，依組別清單順序）、`board` 依題目順序、每題 `submissions` 依 rank 排列且含 `group`、`rank`、`answers`、敘述；兩個老師分頁在每次送出後 2 秒內收到相同的 `view_updated`（SC-007）；老師重新 `auth` 的 `snapshot.view` 與 `GET /api/view` 相同；先確認紅燈
-- [ ] T029 [US4] 在 `backend/app/services/view_projector.py` 實作老師 ANSWERING／ENDED 的 `groups`、`board`（不含 `submittedBy`、`receivedSeq`），使 T028 綠燈
+- [x] T028 [P] [US4] 在 `backend/tests/unit/test_view_projector.py` 與新檔 `backend/tests/ws/test_teacher_board.py` 撰寫：老師 ANSWERING view 的 `groups` 含所有組別（含成員數 0 的組，依組別清單順序）、`board` 依題目順序、每題 `submissions` 依 rank 排列且含 `group`、`rank`、`answers`、敘述；兩個老師分頁在每次送出後 2 秒內收到相同的 `view_updated`（SC-007）；老師重新 `auth` 的 `snapshot.view` 與 `GET /api/view` 相同；先確認紅燈
+- [x] T029 [US4] 在 `backend/app/services/view_projector.py` 實作老師 ANSWERING／ENDED 的 `groups`、`board`（不含 `submittedBy`、`receivedSeq`），使 T028 綠燈
 
 ---
 
@@ -154,7 +154,7 @@
 
 ### Tests（先寫，確認紅燈）
 
-- [ ] T030 [P] [US5] 撰寫 `backend/tests/unit/test_result_decisions.py`（`pytest.mark.anyio`）：
+- [x] T030 [P] [US5] 撰寫 `backend/tests/unit/test_result_decisions.py`（`pytest.mark.anyio`）：
   - **預設判定**：結束搶答後有提交的題目為 rank 1 的組、`is_default=True`；沒有提交的題目為 `NO_CORRECT`；
   - **判定改選與標記的階段限制**：PREPARING、ANSWERING、RESULT_PUBLISHED 呼叫 `set_decision` 皆 `DECISION_LOCKED`（附 `phase`），判定不變；
   - 選擇未送出的組 → `GROUP_NOT_SUBMITTED`；沒有提交的題目選 `WINNER` → `GROUP_NOT_SUBMITTED`、選 `NO_CORRECT` → 允許（`changed=False`）；題號不存在 → `QUESTION_NOT_FOUND`；與目前相同 → `changed=False` 且不推送；
@@ -163,23 +163,23 @@
   - **公布時採用最新判定**：改選後立即公布，`confirmed_results()` 與學生的公布結果 view 都反映最後一次改選；以 `asyncio.gather` 交錯改選與公布：公布前套用的改選被納入，公布後的改選回 `DECISION_LOCKED`；
   - **公布後鎖定**：公布後 `set_decision` 回 `DECISION_LOCKED`；直接呼叫 `ResultDecisionBook.set()` 也拒絕（第二道保護）；兩次 `publish` 同時呼叫只轉換一次、另一次 `INVALID_TRANSITION`；
   - `confirmed_results()` 在公布前回空清單；公布後每題含判定與勝出組各格答案（`NO_CORRECT` 為 `None`）
-- [ ] T031 [P] [US5] 撰寫 `backend/tests/api/test_results_api.py`：`POST /api/results/decisions` 與 `POST /api/activity/phase/publish-result` 依 contracts/http-api.md 的狀態碼、`code`、訊息原文、`changed` 欄位；學生呼叫回 403 `FORBIDDEN`；本體 `kind` 不合法回 422 `VALIDATION_ERROR`
-- [ ] T032 [P] [US5] 撰寫 `backend/tests/ws/test_result_push.py`：結束搶答後所有學生收到 `awaitingConfirmation` 的 view、老師收到含 `decisions` 的 view；判定變更只推送給老師（學生送 `ping` 下一則即 `pong`）；**計時斷言**：兩個老師分頁連線，從送出 `POST /api/results/decisions` 起算，兩個分頁都在 2 秒內收到含新判定的 `view_updated`（SC-007）；公布後所有連線 2 秒內收到 `results`（每題敘述、判定、各組答案與 rank）
-- [ ] T033 [US5] 依修訂清單完成 **E1**（`backend/tests/api/test_activity.py`），加註 `# 由 004 修訂`；執行 T030–T033 確認紅燈
+- [x] T031 [P] [US5] 撰寫 `backend/tests/api/test_results_api.py`：`POST /api/results/decisions` 與 `POST /api/activity/phase/publish-result` 依 contracts/http-api.md 的狀態碼、`code`、訊息原文、`changed` 欄位；學生呼叫回 403 `FORBIDDEN`；本體 `kind` 不合法回 422 `VALIDATION_ERROR`
+- [x] T032 [P] [US5] 撰寫 `backend/tests/ws/test_result_push.py`：結束搶答後所有學生收到 `awaitingConfirmation` 的 view、老師收到含 `decisions` 的 view；判定變更只推送給老師（學生送 `ping` 下一則即 `pong`）；**計時斷言**：兩個老師分頁連線，從送出 `POST /api/results/decisions` 起算，兩個分頁都在 2 秒內收到含新判定的 `view_updated`（SC-007）；公布後所有連線 2 秒內收到 `results`（每題敘述、判定、各組答案與 rank）
+- [x] T033 [US5] 依修訂清單完成 **E1**（`backend/tests/api/test_activity.py`），加註 `# 由 004 修訂`；執行 T030–T033 確認紅燈
 
 ### Implementation
 
-- [ ] T034 [US5] 實作 `backend/app/services/result_confirmation.py`：`ResultDecisionBook`（`init_defaults`、`get`、`set`（`_locked` 時拋 `DECISION_LOCKED`）、`lock`、`all`）與 `ResultConfirmationService`（`set_decision(number, kind, group)` 在 `activity_lock` 內依 research R8 檢查並推送給全部老師；`publish()` 呼叫 `phase_manager.publish_result()`；`confirmed_results()`）；`AppState` 新增 `decision_book`、`result_service`
-- [ ] T035 [US5] 修改 `backend/app/services/phase_manager.py` 的 `_transition`：在鎖內、轉換之後、廣播之前呼叫轉換後掛鉤——進入 ENDED → `decision_book.init_defaults(題目, submission_book)`；進入 RESULT_PUBLISHED → `decision_book.lock()`；轉換表 `TRANSITIONS` 不修改
-- [ ] T036 [US5] 新增 `backend/app/api/routers/results.py` 的 `POST /api/results/decisions`（`require_teacher`）與 `backend/app/api/routers/activity.py` 的 `POST /api/activity/phase/publish-result`（`require_teacher`，回 `PhaseChangeResponse`，移除「預留」註解）；在 `backend/app/main.py` 掛載；移除 T024 的 `xfail`
-- [ ] T037 [US5] 在 `backend/app/services/view_projector.py` 實作老師 ENDED 的 `decisions`、學生與老師 RESULT_PUBLISHED 的 `results`（每題 `question`、`decision`、依 rank 的 `submissions`）；執行 T030–T033、T023–T026 與全部既有測試至綠燈
-- [ ] T038 [US3] **擴充隔離矩陣到老師端與「結果已公布」**（依賴 T029、T037）：在 `backend/tests/unit/test_view_projector.py`、`backend/tests/api/test_view_isolation_http.py`、`backend/tests/ws/test_view_isolation_ws.py`、`backend/tests/ws/test_view_isolation_reconnect.py` 新增參數化案例——(1) 學生 × RESULT_PUBLISHED：通過 contracts/view-projection.md「學生投影永遠不含」表的「結果已公布」列（不含 `receivedSeq`、`submittedBy`、`cell`、`sheetName`、`spreadsheetId`），且 `results` 含各組答案與 rank；(2) 老師 × 四個階段：符合該階段的老師 view 結構，任何階段都不含 `submittedBy`、`receivedSeq`；(3) 公布後每個學生與老師連線收到的 `view_updated`、重新 `auth` 的 `snapshot.view`、`GET /api/view` 三者相同且通過掃描；先確認紅燈，必要時修正 `backend/app/services/view_projector.py` 至綠燈（不得放寬掃描規則）
+- [x] T034 [US5] 實作 `backend/app/services/result_confirmation.py`：`ResultDecisionBook`（`init_defaults`、`get`、`set`（`_locked` 時拋 `DECISION_LOCKED`）、`lock`、`all`）與 `ResultConfirmationService`（`set_decision(number, kind, group)` 在 `activity_lock` 內依 research R8 檢查並推送給全部老師；`publish()` 呼叫 `phase_manager.publish_result()`；`confirmed_results()`）；`AppState` 新增 `decision_book`、`result_service`
+- [x] T035 [US5] 修改 `backend/app/services/phase_manager.py` 的 `_transition`：在鎖內、轉換之後、廣播之前呼叫轉換後掛鉤——進入 ENDED → `decision_book.init_defaults(題目, submission_book)`；進入 RESULT_PUBLISHED → `decision_book.lock()`；轉換表 `TRANSITIONS` 不修改
+- [x] T036 [US5] 新增 `backend/app/api/routers/results.py` 的 `POST /api/results/decisions`（`require_teacher`）與 `backend/app/api/routers/activity.py` 的 `POST /api/activity/phase/publish-result`（`require_teacher`，回 `PhaseChangeResponse`，移除「預留」註解）；在 `backend/app/main.py` 掛載；移除 T024 的 `xfail`
+- [x] T037 [US5] 在 `backend/app/services/view_projector.py` 實作老師 ENDED 的 `decisions`、學生與老師 RESULT_PUBLISHED 的 `results`（每題 `question`、`decision`、依 rank 的 `submissions`）；執行 T030–T033、T023–T026 與全部既有測試至綠燈
+- [x] T038 [US3] **擴充隔離矩陣到老師端與「結果已公布」**（依賴 T029、T037）：在 `backend/tests/unit/test_view_projector.py`、`backend/tests/api/test_view_isolation_http.py`、`backend/tests/ws/test_view_isolation_ws.py`、`backend/tests/ws/test_view_isolation_reconnect.py` 新增參數化案例——(1) 學生 × RESULT_PUBLISHED：通過 contracts/view-projection.md「學生投影永遠不含」表的「結果已公布」列（不含 `receivedSeq`、`submittedBy`、`cell`、`sheetName`、`spreadsheetId`），且 `results` 含各組答案與 rank；(2) 老師 × 四個階段：符合該階段的老師 view 結構，任何階段都不含 `submittedBy`、`receivedSeq`；(3) 公布後每個學生與老師連線收到的 `view_updated`、重新 `auth` 的 `snapshot.view`、`GET /api/view` 三者相同且通過掃描；先確認紅燈，必要時修正 `backend/app/services/view_projector.py` 至綠燈（不得放寬掃描規則）
 
 ---
 
 ## Phase 8: User Story 6 — 重新整理與目前階段一致（P2）
 
-- [ ] T039 [P] [US6] 撰寫 `backend/tests/api/test_refresh_consistency.py`：四個階段中，學生重新加入與老師重新登入後的 `snapshot.view` 與 `GET /api/view` 相同，且內容符合 contracts/view-projection.md 該階段的結構（準備中無題目、搶答中含本組已送出題目、已結束只有 `awaitingConfirmation`、公布後含 `results`）；若失敗則修正 `view_projector.py`
+- [x] T039 [P] [US6] 撰寫 `backend/tests/api/test_refresh_consistency.py`：四個階段中，學生重新加入與老師重新登入後的 `snapshot.view` 與 `GET /api/view` 相同，且內容符合 contracts/view-projection.md 該階段的結構（準備中無題目、搶答中含本組已送出題目、已結束只有 `awaitingConfirmation`、公布後含 `results`）；若失敗則修正 `view_projector.py`
 
 ## ✋ 檢查點 2（階段 2 結束）
 

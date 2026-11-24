@@ -12,6 +12,7 @@ from __future__ import annotations
 
 from typing import TYPE_CHECKING
 
+from app.domain.answer import DecisionKind
 from app.domain.phase import ActivityPhase
 from app.domain.question import Question
 from app.domain.session import ClientSession, StudentMember, TeacherSession
@@ -51,8 +52,64 @@ class ViewProjector:
     # ---- 老師 ----
 
     def _teacher_view(self, phase: ActivityPhase) -> dict:
-        # 搶答中以後的作答狀況、判定與結果在階段 2（T029、T037）加入
-        return {"role": "teacher", "phase": phase.name}
+        view: dict = {"role": "teacher", "phase": phase.name}
+        if phase is ActivityPhase.PREPARING:
+            return view  # 題庫摘要沿用子功能 2 的 questions_updated 與 import-status
+        view["groups"] = [g.code for g in self.state.group_registry.list_with_member_counts()]
+        view["board"] = self._board()
+        if phase is ActivityPhase.ENDED:
+            view["decisions"] = self._decisions()
+        elif phase is ActivityPhase.RESULT_PUBLISHED:
+            view["results"] = self._results()
+        return view
+
+    def _board(self) -> list[dict]:
+        """每題 × 每組：依題目順序；submissions 依 rank；不含 submittedBy、receivedSeq。"""
+        return [
+            {
+                "question": question_view(q),
+                "submissions": self._submission_views(q.number),
+            }
+            for q in self._bank_questions()
+        ]
+
+    def _decisions(self) -> list[dict]:
+        return [
+            {
+                "questionNumber": d.question_number,
+                "kind": d.kind.value,
+                "winnerGroup": d.winner_group,
+                "isDefault": d.is_default,
+            }
+            for d in self.state.decision_book.all()
+        ]
+
+    def _results(self) -> list[dict]:
+        """公布結果（學生與老師相同）：每題敘述、判定、各組答案與 rank。"""
+        results = []
+        for q in self._bank_questions():
+            decision = self.state.decision_book.get(q.number)
+            results.append(
+                {
+                    "question": question_view(q),
+                    "decision": {
+                        "kind": decision.kind.value if decision else DecisionKind.NO_CORRECT.value,
+                        "winnerGroup": decision.winner_group if decision else None,
+                    },
+                    "submissions": self._submission_views(q.number),
+                }
+            )
+        return results
+
+    def _submission_views(self, number: str) -> list[dict]:
+        return [
+            {"group": s.group_code, "rank": s.rank, "answers": [a.text for a in s.answers]}
+            for s in self.state.submission_book.submissions_of(number)
+        ]
+
+    def _bank_questions(self) -> list[Question]:
+        imported = self.state.question_bank.current()
+        return list(imported.questions) if imported is not None else []
 
     # ---- 學生 ----
 
@@ -63,6 +120,8 @@ class ViewProjector:
             view["ownSubmissions"] = self._own_submissions(student)
         elif phase is ActivityPhase.ENDED:
             view["awaitingConfirmation"] = True
+        elif phase is ActivityPhase.RESULT_PUBLISHED:
+            view["results"] = self._results()
         return view
 
     def _own_submissions(self, student: StudentMember) -> list[dict]:

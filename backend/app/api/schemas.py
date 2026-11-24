@@ -1,3 +1,5 @@
+from typing import Literal
+
 from pydantic import BaseModel, ConfigDict
 from pydantic.alias_generators import to_camel
 
@@ -89,6 +91,31 @@ class SubmitAnswersResponse(BaseModel):
 
     accepted: bool
     view: dict
+
+
+# ---- 子功能 3＋4：結果確認 ----
+
+
+class SetDecisionRequest(CamelModel):
+    """kind 只接受 WINNER、NO_CORRECT；其他值或缺欄位一律 422 VALIDATION_ERROR。"""
+
+    model_config = ConfigDict(alias_generator=to_camel, populate_by_name=True, extra="ignore")
+
+    question_number: str
+    kind: Literal["WINNER", "NO_CORRECT"]
+    winner_group: str | None = None
+
+
+class DecisionOut(CamelModel):
+    question_number: str
+    kind: str
+    winner_group: str | None
+    is_default: bool
+
+
+class SetDecisionResponse(CamelModel):
+    decision: DecisionOut
+    changed: bool
 
 
 # ---- 子功能 2：匯入題目 ----
