@@ -3,6 +3,8 @@
 skinparam defaultFontName "Microsoft JhengHei"
 skinparam shadowing false
 skinparam sequenceMessageAlign left
+' 圖面很高，縮放到 PlantUML 預設上限 4096 px 以內，避免底部被裁切
+scale max 4000 height
 title 子功能 2 — 時序圖（服務帳戶 email、匯入與題目敘述、錯誤處理、重新匯入、與開啟搶答互斥）
 
 actor "老師" as T

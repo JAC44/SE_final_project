@@ -44,10 +44,19 @@
   公布（`INVALID_TRANSITION`、只轉換一次、鎖定）、重新整理依階段還原。
 - 元件圖：HTTP 與即時通道經由 `ViewProjector`、`SubmissionService → RankingService`、`Judge ..> Submissions`。
 
-## 已知限制（非本次修改範圍）
+## PNG 裁切修正（sf1、sf2 時序圖）
 
-- `sf1-sequence.png`、`sf2-sequence.png` 的**高度**正好是 4096 px，可能在垂直方向被 PlantUML 的上限裁切。這兩張圖不是本功能產生，內容也沒有變，
-  這次沒有處理；若要處理，可在對應 `.puml` 加 `scale max 4000 height`。
+階段 3 完成後另外處理：`sf1-sequence.png`（2627×4096）與 `sf2-sequence.png`（3312×4096）的高度正好是 PlantUML 的 4096 px 上限，
+裁出底部檢視後確認**確實被裁切**——sf1 停在「移除或改名」的 `alt` 區塊中間，sf2 停在最後一個說明框的中間，下方的結尾段落與參與者標頭都不見了。
+
+| 圖 | 修正 | 修正前 | 修正後 |
+|----|------|--------|--------|
+| `sf1-sequence.puml` | 在 `skinparam` 之後加 `scale max 4000 height`（附註解） | 2627×4096（底部被裁切） | **2165×3999** |
+| `sf2-sequence.puml` | 同上 | 3312×4096（底部被裁切） | **2745×4000** |
+
+兩張圖修正後寬高都小於 4096 px；再次裁出底部檢視：sf1 的結尾「以新代碼 TeamC 重新加入」與底部的參與者標頭（老師、老師前端、學生、…、PhaseBroadcaster）完整，
+sf2 的第 5 段「開啟搶答使用實際題數」與底部的參與者標頭（…、Google Drive API v3）完整，文字都正常顯示、沒有缺字方框。圖的內容沒有改變，只是縮放。
+其餘 6 張 PNG 重新產生後尺寸與內容不變（寬高皆小於 4096 px）。
 
 ## contracts 的補明（階段 3 開始前）
 
@@ -63,4 +72,4 @@ java -jar plantuml.jar "./diagrams/*.puml"
 ```
 
 `sf2-class.png`（T056，加 `scale max 4000 width`，寬度由 4096 降為 4000 並完整顯示右側）、`sf34-class.png`、`sf34-result-sequence.png`、
-`system-component.png` 有更新；其餘 PNG 內容不變。
+`system-component.png` 有更新；`sf1-sequence.png`、`sf2-sequence.png` 見上一節；其餘 PNG 內容不變。
