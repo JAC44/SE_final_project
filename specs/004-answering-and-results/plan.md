@@ -154,8 +154,10 @@ backend/
 │   ├── state.py                      # 修改
 │   └── main.py                       # 修改：掛載新 router
 └── tests/
+    ├── fixtures/grapheme_cases.json  # 新增：前後端共用的字數案例
     ├── unit/
     │   ├── test_text_length.py
+    │   ├── test_answer_domain.py
     │   ├── test_submission_service.py
     │   ├── test_submission_concurrency.py
     │   ├── test_result_decisions.py
@@ -163,10 +165,18 @@ backend/
     ├── api/
     │   ├── test_answers_api.py
     │   ├── test_results_api.py
-    │   └── test_view_isolation_http.py
+    │   ├── test_view_isolation_http.py
+    │   ├── test_refresh_consistency.py
+    │   └── test_activity.py              # 由 004 修訂（E1，見 tasks.md 修訂清單）
     └── ws/
+        ├── test_question_release.py
+        ├── test_submission_push.py
+        ├── test_teacher_board.py
+        ├── test_result_push.py
         ├── test_view_isolation_ws.py
-        └── test_view_isolation_reconnect.py
+        ├── test_view_isolation_reconnect.py
+        └── test_student_channel.py、test_ws_channel.py、test_questions_updated.py、test_phase_broadcast.py
+                                          # 由 004 修訂（E2–E5）
 
 frontend/src/
 ├── api/types.ts                                   # 修改：View 型別、snapshot.view、view_updated
@@ -185,7 +195,9 @@ frontend/src/
 │   ├── AnswerBoard.tsx                            # 新增：每題 × 每組
 │   └── ResultConfirmationPanel.tsx                # 新增：判定、確認對話框、公布結果
 └── features/teacher-console/TeacherConsole.tsx    # 修改：放入 AnswerBoard 與確認面板
-# 測試：各元件同目錄的 *.test.tsx；graphemeLength.test.ts；noUnsafeHtml 檢查擴及新元件
+# 另：shared/components/QuestionCellDescription.tsx（自 QuestionImportPanel 抽出，DOM 不變）
+# 測試：各元件同目錄的 *.test.tsx；graphemeLength.test.ts（讀後端同一份字數案例）；
+#       sync/viewSync.test.ts；answer-board/noUnsafeHtmlAnswering.test.ts（新檔，不改子功能 2 補充的 noUnsafeHtml.test.ts）
 ```
 
 **Structure Decision**：沿用子功能 1、2 的 `backend/` ＋ `frontend/` 結構；後端依「領域 → 服務 → API」分層新增模組，前端以 feature 目錄區分學生與老師畫面，共用元件放 `shared/`。
