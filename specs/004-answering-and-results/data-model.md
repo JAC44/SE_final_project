@@ -70,7 +70,7 @@
 | `submissions_of(number) -> list[Submission]` | 依 rank |
 | `submissions_of_group(group) -> list[Submission]` | 依題目順序 |
 | `add(submission)` | 單一指派加入；只能在持有 `activity_lock` 時呼叫 |
-| `next_ranking(number) -> (seq, rank)` | 即 `RankingService.assign`；只在鎖內呼叫 |
+| `ranking: RankingService` | 同模組的 `RankingService.assign(number) -> (received_seq, rank)`：`next_seq` 全域遞增、rank = 該題已接受數 + 1；只在持有 `activity_lock` 時呼叫 |
 
 ### ResultDecisionBook（新增）
 

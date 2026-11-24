@@ -53,8 +53,12 @@ else 老師確認
     Confirm --> API : DECISION_LOCKED（說明目前階段）
     API --> TUI : 錯誤訊息，判定不變
   else 已結束
-    Confirm -> Book : Group1 有送出題 1？
-    alt 未送出
+    Confirm -> Decisions : get("1")（題號存在？）
+    alt 題號不存在
+      Confirm --> API : QUESTION_NOT_FOUND
+      API --> TUI : 「題號不存在」，判定不變
+    else WINNER 且該組未送出此題
+      Confirm -> Book : Group1 有送出題 1？
       Confirm --> API : GROUP_NOT_SUBMITTED
     else 與目前判定相同
       Confirm --> API : changed = false（不推送）

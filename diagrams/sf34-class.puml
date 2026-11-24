@@ -229,8 +229,10 @@ note right of ViewProjector
         搶答中 → QuestionView ＋ 本組 ownSubmissions（無順位）
         已結束 → awaitingConfirmation（無任何答案）
         結果已公布 → results（判定、各組答案與順位）
-  老師：搶答中 → board；已結束 → board ＋ decisions；
-        結果已公布 → board ＋ results
+  老師：準備中 → 只有階段；
+        搶答中 → groups ＋ board；已結束 → groups ＋ board ＋ decisions；
+        結果已公布 → groups ＋ board ＋ results
+        （groups：全部組別代碼，含成員數 0 的組）
   永不輸出 submittedBy、receivedSeq、作答格位置、試算表 ID
 end note
 
