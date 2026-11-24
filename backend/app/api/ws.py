@@ -28,9 +28,21 @@ def _snapshot(state, session) -> dict:
             to_group_summary_out(g).model_dump(by_alias=True)
             for g in state.group_registry.list_with_member_counts()
         ]
-        return {"type": "snapshot", "role": "teacher", "phase": phase, "groups": groups}
+        return {
+            "type": "snapshot",
+            "role": "teacher",
+            "phase": phase,
+            "groups": groups,
+            "view": state.view_projector.project(session),
+        }
     assert isinstance(session, StudentMember)
-    return {"type": "snapshot", "role": "student", "phase": phase, "group": session.group_code}
+    return {
+        "type": "snapshot",
+        "role": "student",
+        "phase": phase,
+        "group": session.group_code,
+        "view": state.view_projector.project(session),
+    }
 
 
 @router.websocket("/ws")

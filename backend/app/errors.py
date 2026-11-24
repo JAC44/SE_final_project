@@ -19,6 +19,17 @@ ERROR_TABLE: dict[str, tuple[int, str]] = {
     "INVALID_GROUP_CODE": (422, "組別代碼不可空白，且長度不可超過 32 字"),
     "DUPLICATE_GROUP_CODE": (409, "組別代碼已存在"),
     "INTERNAL_ERROR": (500, "匯入時發生未預期的錯誤，請稍後再試"),
+    # 子功能 3＋4：送出答案與結果確認（specs/004-answering-and-results/contracts/http-api.md）
+    "STUDENT_ONLY": (403, "只有學生可以送出答案"),
+    "ANSWERING_NOT_OPEN": (409, "搶答尚未開始，無法送出"),
+    "ANSWERING_CLOSED": (409, "搶答已結束，無法送出"),
+    "QUESTION_NOT_FOUND": (404, "題號不存在"),
+    "ALREADY_SUBMITTED": (409, "本組已送出此題，不可修改"),
+    "CELL_COUNT_MISMATCH": (422, "作答格數量不符，請重新整理後再送出"),
+    "INCOMPLETE_ANSWER": (422, "第 {格號} 格尚未填寫"),
+    "ANSWER_TOO_LONG": (422, "第 {格號} 格超過 200 字"),
+    "DECISION_LOCKED": (409, "目前階段為「{階段}」，無法變更判定"),
+    "GROUP_NOT_SUBMITTED": (422, "只能選擇有送出此題答案的組別"),
 }
 
 # 匯入情境的錯誤（子功能 2）；訊息來自 specs/002-guided-notes-import/contracts/http-api.md。

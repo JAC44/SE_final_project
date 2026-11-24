@@ -31,6 +31,16 @@ class ActivityPhaseManager:
     async def publish_result(self) -> PhaseChangeResult:
         return await self._transition("publish_result")
 
+    def _after_transition(self, target: ActivityPhase) -> None:
+        """轉換後掛鉤（同一把鎖內）：進入已結束 → 建立預設判定；進入結果已公布 → 鎖定判定。"""
+        state = self.state
+        if target is ActivityPhase.ENDED:
+            imported = state.question_bank.current()
+            questions = imported.questions if imported is not None else []
+            state.decision_book.init_defaults(questions, state.submission_book)
+        elif target is ActivityPhase.RESULT_PUBLISHED:
+            state.decision_book.lock()
+
     async def _transition(self, action: str) -> PhaseChangeResult:
         state = self.state
         transition = TRANSITIONS[action]
@@ -46,5 +56,8 @@ class ActivityPhaseManager:
             ):
                 raise AppError.of("NO_QUESTIONS")
             notice = state.activity.transition_to(transition.target)
+            self._after_transition(transition.target)  # 鎖內、轉換之後、廣播之前（research R9）
             await state.broadcaster.broadcast(notice)
+            # 先送既有的 phase_changed，再送各自的 view_updated（research R7、R10；仍在鎖內）
+            await state.answer_broadcaster.push_views(state.answer_broadcaster.all_sessions())
         return PhaseChangeResult(True, transition.target)

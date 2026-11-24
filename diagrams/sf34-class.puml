@@ -1,0 +1,320 @@
+@startuml sf34-class
+' 子功能 3＋4 類別圖：搶答流程（作答、提交、順位）與結果確認（判定、公布）
+skinparam defaultFontName "Microsoft JhengHei"
+skinparam shadowing false
+skinparam classAttributeIconSize 0
+hide empty members
+' 圖面較寬，縮放到 PlantUML 預設上限 4096 px 以內
+scale max 4000 width
+title 子功能 3＋4 — 類別圖（作答、提交、順位、判定、公布結果、資訊投影）
+
+package "子功能 1、2、2 補充（沿用）" #F5F5F5 {
+  enum ActivityPhase <<活動階段>> {
+    PREPARING : 準備中
+    ANSWERING : 搶答中
+    ENDED : 已結束
+    RESULT_PUBLISHED : 結果已公布
+  }
+  class ActivityPhaseManager <<活動階段管理>> {
+    +openAnswering(): PhaseChangeResult
+    +endAnswering(): PhaseChangeResult
+    +publishResult(): PhaseChangeResult
+    +currentPhase(): ActivityPhase
+    -transition(action): PhaseChangeResult（修改：轉換後掛鉤）
+    -afterTransition(target: ActivityPhase): void（新增：已結束 → initDefaults；結果已公布 → lock）
+  }
+  class AppState <<活動狀態儲存>> {
+    +questionBank: QuestionBank
+    +submissionBook: SubmissionBook（新增）
+    +decisionBook: ResultDecisionBook（新增）
+    +submissionService: SubmissionService（新增）
+    +resultService: ResultConfirmationService（新增）
+    +viewProjector: ViewProjector（新增）
+    +answerBroadcaster: AnswerBroadcaster（新增）
+    +activityLock: asyncio.Lock（唯一的鎖）
+  }
+  class PhaseBroadcaster <<階段廣播器>> {
+    +broadcast(notice: PhaseChangeNotice): void
+    -send(session, message): void
+  }
+  class QuestionBank <<題庫>> {
+    +current(): GuidedNotesImport [0..1]
+    +answerCellsOf(number: String): List<AnswerCell>
+  }
+  class Question <<題目>> {
+    +number: String
+    +order: int
+    +answerCells: List<AnswerCell>
+  }
+  class AnswerCell <<作答格>> {
+    +subIndex: int
+    +description: String
+    +descriptionTruncated: bool
+  }
+  class Group <<組別>> {
+    +code: String
+  }
+  class StudentMember <<學生成員>> {
+    +sessionId: String
+    +groupCode: String
+  }
+}
+
+note bottom of ActivityPhaseManager
+  轉換後掛鉤（鎖內、廣播前）：
+  進入「已結束」→ ResultDecisionBook.initDefaults()
+  進入「結果已公布」→ ResultDecisionBook.lock()
+  之後以 AnswerBroadcaster.pushViews(全部) 送 view_updated
+end note
+
+class Answer <<作答（一個作答格的答案）>> {
+  +subIndex: int
+  +text: String
+}
+
+note bottom of Answer
+  text：換行統一為 LF 後去除前後空白（含全形空白）；
+  不可為空；countGraphemes(text) 不超過 200（MAX_ANSWER_LENGTH），
+  以擴充字素群計（中文、全形標點、組合型表情各 1 字），
+  超過即拒絕並指出是哪一格，不截斷；
+  一律以純文字顯示（保留換行，不渲染標籤）
+end note
+
+class TextLength <<字數計算（純函式模組 text_length）>> {
+  +countGraphemes(text: String): int
+}
+
+note right of TextLength
+  簡化版 UAX #29，只用標準程式庫：
+  組合字元、變體選擇符、膚色修飾、標籤字元接在前一字；
+  ZWJ 連接前後；區域指示符兩兩成對；韓文字母組合；CRLF 算 1
+end note
+
+class Submission <<提交（不可變）>> {
+  +questionNumber: String
+  +groupCode: String
+  +answers: List<Answer>
+  +submittedBy: String（送出成員 sessionId，不輸出）
+  +receivedSeq: int（伺服器接收序號）
+  +rank: int（同題提交順位，從 1 起）
+  +receivedAt: DateTime（只供除錯，不用於排序）
+}
+
+note right of Submission
+  一組一題最多一筆，接受後不可變更；
+  answers 數量 = 該題作答格數，依題內順序；
+  receivedSeq、rank 只由伺服器決定，
+  不採用用戶端時間或順序
+end note
+
+class SubmissionBook <<提交紀錄>> {
+  -byQuestion: Map<String, List<Submission>>
+  -questionOrder: () -> List<String>（題庫的題號順序，由 AppState 提供）
+  +ranking: RankingService
+  +find(number: String, group: String): Submission [0..1]
+  +submissionsOf(number: String): List<Submission>（依 rank）
+  +submissionsOfGroup(group: String): List<Submission>（依題目順序）
+  +all(): List<Submission>（依 receivedSeq）
+  +add(submission: Submission): void（鎖內，單一指派）
+}
+
+class RankingService <<順位服務（submission_book 模組）>> {
+  -nextSeq: int = 1
+  +assign(number: String): (receivedSeq: int, rank: int)
+}
+
+note bottom of RankingService
+  receivedSeq 全域單調遞增；
+  rank = 該題已接受的提交數 + 1；
+  只在持有 activityLock 時呼叫，因此不重複、不跳號
+end note
+
+class SubmissionService <<答案提交服務>> {
+  +submit(member: StudentMember, number: String, texts: List<String>): Submission
+}
+
+note right of SubmissionService
+  學生身分由 API 層 requireStudent 檢查。
+  一次 async with activityLock 內依序：
+  1 階段為「搶答中」
+  2 題號存在
+  3 本組未送出此題
+  4 作答格數相符
+  5 每格正規化後非空且不超過 200 字（收集全部不合格格）
+  6 RankingService.assign()
+  7 SubmissionBook.add()（任一步失敗則完全不寫入）
+  8 AnswerBroadcaster.pushViews(該組成員 ＋ 全部老師)
+end note
+
+class SubmitRejection <<送出被拒（例外）>> {
+  +code: SubmitErrorCode
+  +phase: String [0..1]（階段錯誤時附上目前階段）
+  +expected: int [0..1]（CELL_COUNT_MISMATCH：該題作答格數）
+  +emptyCells: List<int>
+  +tooLongCells: List<int>
+}
+
+enum SubmitErrorCode <<送出錯誤代碼>> {
+  STUDENT_ONLY : 只有學生可以送出答案（API 層）
+  ANSWERING_NOT_OPEN : 搶答尚未開始，無法送出
+  ANSWERING_CLOSED : 搶答已結束，無法送出
+  QUESTION_NOT_FOUND : 題號不存在
+  ALREADY_SUBMITTED : 本組已送出此題，不可修改
+  CELL_COUNT_MISMATCH : 作答格數量不符
+  INCOMPLETE_ANSWER : 第 n 格尚未填寫
+  ANSWER_TOO_LONG : 第 n 格超過 200 字
+}
+
+enum DecisionKind <<判定類型>> {
+  WINNER : 勝出組
+  NO_CORRECT : 無人答對
+}
+
+class ResultDecision <<判定（不可變，變更時取代）>> {
+  +questionNumber: String
+  +kind: DecisionKind
+  +winnerGroup: String [0..1]
+  +isDefault: bool
+}
+
+note right of ResultDecision
+  預設：有提交 → rank 1 的組別；
+  沒有提交 → 無人答對
+  每題一筆（題組不分作答格判定）；
+  winnerGroup 只能是該題有送出的組別；
+  「結果已公布」後固定
+end note
+
+class ResultDecisionBook <<判定紀錄>> {
+  -byQuestion: Map<String, ResultDecision>
+  -locked: bool
+  +initDefaults(questions: List<Question>, submissions: SubmissionBook): void
+  +get(number: String): ResultDecision
+  +set(decision: ResultDecision): void（locked 時拒絕）
+  +lock(): void
+  +all(): List<ResultDecision>
+}
+
+class ResultConfirmationService <<結果確認服務>> {
+  +setDecision(number: String, kind: DecisionKind, group: String [0..1]): (ResultDecision, changed: bool)
+  +publish(): PhaseChangeResult
+  +confirmedResults(): List<ConfirmedResult>
+}
+
+note right of ResultConfirmationService
+  老師身分由 API 層 requireTeacher 檢查；
+  setDecision 在 activityLock 內：
+  階段為「已結束」→ 題號存在 → WINNER 時該組有送出
+  → 與目前相同則不變更 → set() → pushViews(全部老師)
+  多個老師分頁改選同一題：依取得鎖的順序套用、後到者生效，
+  不比對畫面上的原判定；
+  publish 呼叫 ActivityPhaseManager.publishResult()
+  （已結束 → 結果已公布），只轉換一次，以當下最新判定為準
+end note
+
+enum DecisionErrorCode <<判定錯誤代碼>> {
+  DECISION_LOCKED : 目前階段無法變更判定（回應附 phase）
+  QUESTION_NOT_FOUND : 題號不存在
+  GROUP_NOT_SUBMITTED : 只能選擇有送出此題答案的組別
+}
+
+class ConfirmedResult <<確認結果（供子功能 5）>> {
+  +questionNumber: String
+  +decision: ResultDecision
+  +winnerAnswers: List<Answer> [0..1]
+}
+
+class ViewProjector <<唯一投影（view_projector）>> {
+  +project(session: ClientSession): View
+  -studentView(member, phase): View
+  -teacherView(phase): View
+  -ownSubmissions(member): List<(questionNumber, answers)>
+  -board(): List<(question, submissions)>
+  -decisions(): List<DecisionView>
+  -results(): List<ResultView>
+  -submissionViews(number): List<(group, rank, answers)>
+  -bankQuestions(): List<Question>
+  -questions(): List<QuestionView>
+  （模組函式 questionView(question): QuestionView）
+}
+
+note right of ViewProjector
+  HTTP（GET /api/view、POST /api/answers 回應）、
+  WebSocket（snapshot.view、view_updated）、重新連線快照
+  全部只經由 project() 產生；白名單逐欄組裝。
+  學生：準備中 → 組別與階段
+        搶答中 → QuestionView ＋ 本組 ownSubmissions（無順位）
+        已結束 → awaitingConfirmation（無任何答案）
+        結果已公布 → results（判定、各組答案與順位）
+  老師：準備中 → 只有階段；
+        搶答中 → groups ＋ board；已結束 → groups ＋ board ＋ decisions；
+        結果已公布 → groups ＋ board ＋ results
+        （groups：全部組別代碼，含成員數 0 的組）
+  永不輸出 submittedBy、receivedSeq、作答格位置、試算表 ID
+end note
+
+class QuestionView <<題目投影>> {
+  +number: String
+  +cellCount: int
+  +cells: List<(index, description, descriptionTruncated)>
+}
+
+class AnswerBroadcaster <<作答相關推送>> {
+  +pushViews(targets: List<ClientSession>): void
+  +allSessions(): List<ClientSession>
+  +groupMembersAndTeachers(group: String): List<ClientSession>
+  +teachers(): List<ClientSession>
+}
+
+note bottom of AnswerBroadcaster
+  每個對象各自呼叫 ViewProjector.project() 後送 view_updated；
+  在 activityLock 內推送，保證順序。
+  階段變更 → 全部；送出 → 該組成員 ＋ 老師；
+  判定變更 → 老師；被拒絕 → 不推送
+end note
+
+Submission "1" *-- "1..*" Answer
+SubmissionBook "1" o-- "*" Submission
+SubmissionBook *-- RankingService
+SubmissionService --> SubmissionBook
+SubmissionService --> RankingService : 取得序號與順位
+SubmissionService ..> QuestionBank : 題號與作答格數
+SubmissionService ..> ActivityPhaseManager : currentPhase()（鎖內）
+SubmissionService --> AppState : 取得 activityLock
+SubmissionService ..> SubmitRejection : 拋出
+SubmissionService ..> TextLength : 字數
+SubmitRejection --> SubmitErrorCode
+SubmissionService --> AnswerBroadcaster
+Submission ..> StudentMember : submittedBy
+Submission ..> Group : groupCode
+Submission ..> Question : questionNumber
+Answer ..> AnswerCell : subIndex 對應
+
+ResultDecision --> DecisionKind
+ResultDecisionBook "1" o-- "*" ResultDecision
+ResultConfirmationService --> ResultDecisionBook
+ResultConfirmationService ..> SubmissionBook : 確認組別有送出
+ResultConfirmationService --> ActivityPhaseManager : publishResult()
+ResultConfirmationService --> AppState : 取得 activityLock
+ResultConfirmationService --> AnswerBroadcaster
+ResultConfirmationService ..> DecisionErrorCode
+ResultConfirmationService ..> ConfirmedResult : 建立
+ActivityPhaseManager ..> ResultDecisionBook : 掛鉤：initDefaults() / lock()
+ActivityPhaseManager --> AnswerBroadcaster : 轉換後 pushViews(全部)
+
+ViewProjector ..> QuestionBank
+ViewProjector ..> SubmissionBook
+ViewProjector ..> ResultDecisionBook
+ViewProjector ..> ActivityPhaseManager : currentPhase()
+ViewProjector ..> QuestionView : 建立
+QuestionView ..> AnswerCell : 只取 description、truncated
+AnswerBroadcaster --> ViewProjector : project(每個對象)
+AnswerBroadcaster --> PhaseBroadcaster : 沿用連線清單與 send
+
+AppState *-- SubmissionBook
+AppState *-- ResultDecisionBook
+AppState o-- QuestionBank
+QuestionBank ..> Question
+Question "1" *-- "1..*" AnswerCell
+StudentMember "*" --> "1" Group
+@enduml

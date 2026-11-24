@@ -4,6 +4,8 @@ skinparam defaultFontName "Microsoft JhengHei"
 skinparam shadowing false
 skinparam classAttributeIconSize 0
 hide empty members
+' 圖面較寬，縮放到 PlantUML 預設上限 4096 px 以內，避免右側被裁切
+scale max 4000 width
 title 子功能 2 — 類別圖（Guided Notes 匯入、題號／作答格／題目敘述辨識、題庫、Google Sheets 存取）
 
 package "子功能 1（沿用）" #F5F5F5 {

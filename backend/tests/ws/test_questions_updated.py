@@ -66,4 +66,6 @@ def test_teacher_snapshot_is_unchanged_by_questions(client, make_teacher_session
     with client.websocket_connect("/ws") as ws:
         ws.send_json({"type": "auth", "token": teacher.session_id})
         snap = ws.receive_json()
-        assert set(snap) == {"type", "role", "phase", "groups"}
+        # 由 004 修訂：snapshot 新增 view（contracts/websocket.md）；題目仍不在 snapshot 的頂層
+        assert set(snap) == {"type", "role", "phase", "groups", "view"}
+        assert snap["view"] == {"role": "teacher", "phase": "PREPARING"}

@@ -6,6 +6,7 @@ import {
   type ImportSummary,
   type Phase,
   type ServerMessage,
+  type View,
 } from "../api/types";
 
 export interface SyncHandlers {
@@ -13,6 +14,8 @@ export interface SyncHandlers {
   onPhaseChanged?: (phase: Phase, changedAt: string) => void;
   onGroupsUpdated?: (groups: GroupSummary[]) => void;
   onQuestionsUpdated?: (summary: ImportSummary) => void;
+  /** 子功能 3＋4：伺服器推送的完整 view，直接取代目前的 view。 */
+  onViewUpdated?: (view: View) => void;
   onSessionInvalid?: () => void;
   onReplaced?: () => void;
   onKicked?: (message: string) => void;
@@ -113,6 +116,9 @@ export class PhaseSyncClient {
         break;
       case "questions_updated":
         this.handlers.onQuestionsUpdated?.(msg.summary);
+        break;
+      case "view_updated":
+        this.handlers.onViewUpdated?.(msg.view);
         break;
       case "kicked":
         // 停止重連；身分清除與提示交給 SessionProvider

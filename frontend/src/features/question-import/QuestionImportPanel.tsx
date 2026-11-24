@@ -8,6 +8,7 @@ import type {
 } from "../../api/types";
 import { useSession } from "../../session/SessionProvider";
 import { ErrorMessage } from "../../shared/components/ErrorMessage";
+import { QuestionCellDescription } from "../../shared/components/QuestionCellDescription";
 
 interface ImportFailure {
   message: string;
@@ -37,9 +38,6 @@ function describeLayout(layout: LayoutSummary): string {
   return `${layout.sheetName}：${header}、題號欄 ${layout.numberColumn}、作答欄 ${layout.answerColumn}、辨識方式：${DETECTED_BY_LABELS[layout.detectedBy]}、${description}`;
 }
 
-export const NO_DESCRIPTION = "（無題目敘述）";
-export const TRUNCATED_NOTICE = "…（已截斷，只顯示前 500 字）";
-
 /** 每題一個預設展開的 details；敘述一律是 React 文字節點（不渲染任何標籤、Markdown 或網址）。 */
 function QuestionDescriptions({ summary }: { summary: ImportSummary }) {
   return (
@@ -53,14 +51,10 @@ function QuestionDescriptions({ summary }: { summary: ImportSummary }) {
             return (
               <div key={cell}>
                 <p>{`第 ${i + 1} 格（${cell}）`}</p>
-                {detail?.description ? (
-                  <p className="question-description" style={{ whiteSpace: "pre-wrap" }}>
-                    {detail.description}
-                  </p>
-                ) : (
-                  <p>{NO_DESCRIPTION}</p>
-                )}
-                {detail?.descriptionTruncated && <p>{TRUNCATED_NOTICE}</p>}
+                <QuestionCellDescription
+                  description={detail?.description ?? ""}
+                  truncated={detail?.descriptionTruncated ?? false}
+                />
               </div>
             );
           })}

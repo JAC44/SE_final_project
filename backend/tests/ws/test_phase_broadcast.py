@@ -25,11 +25,17 @@ def test_broadcast_to_all_within_2_seconds(client, state, make_teacher_session, 
         for ws in [tws, *sws]:
             msg = ws.receive_json()
             assert msg["type"] == "phase_changed" and msg["phase"] == "ANSWERING"
+            # 由 004 修訂：階段變更後多推送 view_updated（research R7），且 view.phase 相同
+            nxt = ws.receive_json()
+            assert nxt["type"] == "view_updated" and nxt["view"]["phase"] == "ANSWERING"
         assert time.monotonic() - start < 2
 
         assert client.post("/api/activity/phase/end-answering", headers=headers).status_code == 200
         for ws in [tws, *sws]:
             assert ws.receive_json()["phase"] == "ENDED"
+            # 由 004 修訂：同上
+            nxt = ws.receive_json()
+            assert nxt["type"] == "view_updated" and nxt["view"]["phase"] == "ENDED"
 
 
 def test_late_joiner_snapshot_is_current_phase(client, make_teacher_session, set_question_count):

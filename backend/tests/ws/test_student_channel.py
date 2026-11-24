@@ -16,8 +16,10 @@ def test_student_snapshot_has_no_other_groups(client):
     token = join(client, "Group4")
     with client.websocket_connect("/ws") as ws:
         auth(ws, token)
+        # 由 004 修訂：snapshot 新增 view（contracts/websocket.md）；仍為完全相等比對
         assert ws.receive_json() == {
             "type": "snapshot", "role": "student", "phase": "PREPARING", "group": "Group4",
+            "view": {"role": "student", "phase": "PREPARING", "group": "Group4"},
         }
 
 

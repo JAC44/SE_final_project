@@ -60,6 +60,13 @@ def test_invalid_transition_includes_phase(client, make_teacher_session, set_que
     assert "「搶答中」" in r.json()["error"]["message"]
 
 
-def test_no_publish_result_endpoint(client, make_teacher_session):
+# 由 004 修訂：子功能 1 預留的 publish-result 端點由本功能提供（spec FR-026），
+# 原本斷言 404，改為準備中呼叫回 409 INVALID_TRANSITION 且 error.phase == "PREPARING"（仍是完全相等的比對）
+def test_publish_result_requires_ended(client, make_teacher_session):
     r = client.post("/api/activity/phase/publish-result", headers=teacher_headers(make_teacher_session))
-    assert r.status_code == 404
+    assert r.status_code == 409
+    assert r.json()["error"] == {
+        "code": "INVALID_TRANSITION",
+        "message": "目前階段為「準備中」，無法執行此操作",
+        "phase": "PREPARING",
+    }

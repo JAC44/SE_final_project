@@ -29,7 +29,11 @@ def test_ping_pong_and_snapshot(client, make_student_session):
     with client.websocket_connect("/ws") as ws:
         _auth(ws, s.session_id)
         snap = ws.receive_json()
-        assert snap == {"type": "snapshot", "role": "student", "phase": "PREPARING", "group": "Group2"}
+        # 由 004 修訂：snapshot 新增 view（contracts/websocket.md）；仍為完全相等比對
+        assert snap == {
+            "type": "snapshot", "role": "student", "phase": "PREPARING", "group": "Group2",
+            "view": {"role": "student", "phase": "PREPARING", "group": "Group2"},
+        }
         ws.send_json({"type": "ping"})
         assert ws.receive_json() == {"type": "pong"}
 

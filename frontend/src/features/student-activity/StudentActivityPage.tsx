@@ -1,6 +1,9 @@
 import type { Phase } from "../../api/types";
 import { useSession } from "../../session/SessionProvider";
 import { PhaseBadge } from "../../shared/components/PhaseBadge";
+import { PublishedResults } from "../../shared/components/PublishedResults";
+import { AnsweringView } from "./AnsweringView";
+import { AwaitingConfirmation } from "./AwaitingConfirmation";
 
 const PHASE_HINTS: Record<Phase, string> = {
   PREPARING: "等待老師開啟搶答",
@@ -10,7 +13,10 @@ const PHASE_HINTS: Record<Phase, string> = {
 };
 
 export function StudentActivityPage() {
-  const { group, phase } = useSession();
+  const { group, phase, view } = useSession();
+  // view 可能還是 null（尚未收到 snapshot.view），或比 phase 慢一步（phase_changed 先到）：
+  // 只有階段相符時才使用 view，其餘時候只顯示階段
+  const current = view && view.role === "student" && view.phase === phase ? view : null;
   return (
     <main>
       <h1>
@@ -20,7 +26,9 @@ export function StudentActivityPage() {
         目前階段：<PhaseBadge phase={phase} />
       </p>
       {phase && <p>{PHASE_HINTS[phase]}</p>}
-      {/* 子功能 3（作答）與子功能 4（結果）在此擴充 */}
+      {phase === "ANSWERING" && <AnsweringView />}
+      {phase === "ENDED" && <AwaitingConfirmation />}
+      {current?.phase === "RESULT_PUBLISHED" && <PublishedResults results={current.results} />}
     </main>
   );
 }
