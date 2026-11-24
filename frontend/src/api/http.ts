@@ -1,4 +1,4 @@
-import type { ApiErrorBody } from "./types";
+import type { ApiErrorBody, View } from "./types";
 
 export class ApiError extends Error {
   code: string;
@@ -43,4 +43,23 @@ export async function apiFetch<T>(path: string, opts: Options = {}): Promise<T> 
     throw new ApiError("UNKNOWN", "發生未預期的錯誤，請稍後再試");
   }
   return (await res.json()) as T;
+}
+
+export interface SubmitAnswersResponse {
+  accepted: boolean;
+  /** 送出者的新 view（學生投影，不含順位） */
+  view: View;
+}
+
+/** 整題一次送出：本體只有題號與依格序排列的所有答案（伺服器全部接受或全部拒絕）。 */
+export function submitAnswers(
+  token: string | null,
+  questionNumber: string,
+  answers: string[],
+): Promise<SubmitAnswersResponse> {
+  return apiFetch<SubmitAnswersResponse>("/api/answers", {
+    method: "POST",
+    token,
+    body: { questionNumber, answers },
+  });
 }

@@ -21,11 +21,16 @@ package "子功能 1、2、2 補充（沿用）" #F5F5F5 {
     +publishResult(): PhaseChangeResult
     +currentPhase(): ActivityPhase
     -transition(action): PhaseChangeResult（修改：轉換後掛鉤）
+    -afterTransition(target: ActivityPhase): void（新增：已結束 → initDefaults；結果已公布 → lock）
   }
   class AppState <<活動狀態儲存>> {
     +questionBank: QuestionBank
     +submissionBook: SubmissionBook（新增）
     +decisionBook: ResultDecisionBook（新增）
+    +submissionService: SubmissionService（新增）
+    +resultService: ResultConfirmationService（新增）
+    +viewProjector: ViewProjector（新增）
+    +answerBroadcaster: AnswerBroadcaster（新增）
     +activityLock: asyncio.Lock（唯一的鎖）
   }
   class PhaseBroadcaster <<階段廣播器>> {
@@ -104,9 +109,12 @@ end note
 
 class SubmissionBook <<提交紀錄>> {
   -byQuestion: Map<String, List<Submission>>
+  -questionOrder: () -> List<String>（題庫的題號順序，由 AppState 提供）
+  +ranking: RankingService
   +find(number: String, group: String): Submission [0..1]
-  +submissionsOf(number: String): List<Submission>
-  +submissionsOfGroup(group: String): List<Submission>
+  +submissionsOf(number: String): List<Submission>（依 rank）
+  +submissionsOfGroup(group: String): List<Submission>（依題目順序）
+  +all(): List<Submission>（依 receivedSeq）
   +add(submission: Submission): void（鎖內，單一指派）
 }
 
@@ -140,6 +148,8 @@ end note
 
 class SubmitRejection <<送出被拒（例外）>> {
   +code: SubmitErrorCode
+  +phase: String [0..1]（階段錯誤時附上目前階段）
+  +expected: int [0..1]（CELL_COUNT_MISMATCH：該題作答格數）
   +emptyCells: List<int>
   +tooLongCells: List<int>
 }
@@ -203,7 +213,7 @@ note right of ResultConfirmationService
 end note
 
 enum DecisionErrorCode <<判定錯誤代碼>> {
-  DECISION_LOCKED : 目前階段無法變更判定
+  DECISION_LOCKED : 目前階段無法變更判定（回應附 phase）
   QUESTION_NOT_FOUND : 題號不存在
   GROUP_NOT_SUBMITTED : 只能選擇有送出此題答案的組別
 }
@@ -218,7 +228,14 @@ class ViewProjector <<唯一投影（view_projector）>> {
   +project(session: ClientSession): View
   -studentView(member, phase): View
   -teacherView(phase): View
-  -questionView(question): QuestionView
+  -ownSubmissions(member): List<(questionNumber, answers)>
+  -board(): List<(question, submissions)>
+  -decisions(): List<DecisionView>
+  -results(): List<ResultView>
+  -submissionViews(number): List<(group, rank, answers)>
+  -bankQuestions(): List<Question>
+  -questions(): List<QuestionView>
+  （模組函式 questionView(question): QuestionView）
 }
 
 note right of ViewProjector

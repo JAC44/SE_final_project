@@ -192,41 +192,41 @@
 
 ## Phase 9: 前端基礎
 
-- [ ] T040 [P] 撰寫 `frontend/src/shared/text/graphemeLength.test.ts`：以 `node:fs` 讀取 `backend/tests/fixtures/grapheme_cases.json`（與後端**同一份**案例，含 `repeat` 長字串），斷言 `graphemeLength(text) === expected`；確認紅燈
-- [ ] T041 [P] 實作 `frontend/src/shared/text/graphemeLength.ts`（`Intl.Segmenter(undefined, { granularity: "grapheme" })`，不新增套件），使 T040 綠燈
-- [ ] T042 修改 `frontend/src/api/types.ts`（`View`、`StudentView`、`TeacherView`、`QuestionView`、`SubmissionView`、`DecisionView` 依 contracts/view-projection.md；`snapshot.view?`、`view_updated`）、`frontend/src/session/SessionProvider.tsx`（`view` 狀態與 `setView`）、`frontend/src/sync/PhaseSyncClient.ts`（`snapshot.view` 與 `view_updated` 交給 `setView`；沒有 `view` 時為 `null`）；在**新檔** `frontend/src/sync/viewSync.test.ts` 測試兩種訊息的分派（不修改既有 `PhaseSyncClient.test.ts`）
-- [ ] T043 [P] 把子功能 2 補充的敘述顯示抽成共用元件 `frontend/src/shared/components/QuestionCellDescription.tsx`（沿用 `QuestionImportPanel.tsx` 既有的 `<p className="question-description" style={{ whiteSpace: "pre-wrap" }}>`、`NO_DESCRIPTION`「（無題目敘述）」、`TRUNCATED_NOTICE`），並讓 `QuestionImportPanel.tsx` 改用它；DOM 輸出不得改變，子功能 2 補充的既有測試一行不改且全部通過
+- [x] T040 [P] 撰寫 `frontend/src/shared/text/graphemeLength.test.ts`：以 `node:fs` 讀取 `backend/tests/fixtures/grapheme_cases.json`（與後端**同一份**案例，含 `repeat` 長字串），斷言 `graphemeLength(text) === expected`；確認紅燈
+- [x] T041 [P] 實作 `frontend/src/shared/text/graphemeLength.ts`（`Intl.Segmenter(undefined, { granularity: "grapheme" })`，不新增套件），使 T040 綠燈
+- [x] T042 修改 `frontend/src/api/types.ts`（`View`、`StudentView`、`TeacherView`、`QuestionView`、`SubmissionView`、`DecisionView` 依 contracts/view-projection.md；`snapshot.view?`、`view_updated`）、`frontend/src/session/SessionProvider.tsx`（`view` 狀態與 `setView`）、`frontend/src/sync/PhaseSyncClient.ts`（`snapshot.view` 與 `view_updated` 交給 `setView`；沒有 `view` 時為 `null`）；在**新檔** `frontend/src/sync/viewSync.test.ts` 測試兩種訊息的分派（不修改既有 `PhaseSyncClient.test.ts`）
+- [x] T043 [P] 把子功能 2 補充的敘述顯示抽成共用元件 `frontend/src/shared/components/QuestionCellDescription.tsx`（沿用 `QuestionImportPanel.tsx` 既有的 `<p className="question-description" style={{ whiteSpace: "pre-wrap" }}>`、`NO_DESCRIPTION`「（無題目敘述）」、`TRUNCATED_NOTICE`），並讓 `QuestionImportPanel.tsx` 改用它；DOM 輸出不得改變，子功能 2 補充的既有測試一行不改且全部通過
 
 ## Phase 10: 前端各 User Story（先寫測試，確認紅燈）
 
-- [ ] T044 [P] [US1] 撰寫 `frontend/src/features/student-activity/StudentQuestions.test.tsx`：PREPARING 只顯示組別與階段、沒有題目；ANSWERING 依 view 列出題號、「第 1 格」「第 2 格」與敘述；敘述含 `<script>alert(1)</script>`、`<b>粗</b>`、`**Markdown**`、`https://example.com` 與換行時原樣顯示（`textContent` 相等、沒有 `<b>`／`<a>`／`<script>` 元素）；空敘述顯示「（無題目敘述）」；已截斷顯示截斷標示
-- [ ] T045 [P] [US2] 撰寫 `frontend/src/features/student-activity/AnsweringView.test.tsx`：題 1 兩格都填才送出，請求本體為 `{questionNumber: "1", answers: [兩格]}`（**整題一次送出**）；有空白格時不送出並標示哪幾格未填；字數提示「n／200」以 `graphemeLength` 計算（貼入家庭表情顯示 1／200）、201 字顯示超過提示並停用送出；伺服器回 `ANSWER_TOO_LONG`／`INCOMPLETE_ANSWER` 時標出對應格、回 `ALREADY_SUBMITTED` 時顯示訊息；收到含 `ownSubmissions` 的 view 後該題顯示「本組已送出」、答案以純文字顯示且不可編輯；草稿不寫入 localStorage／sessionStorage／Cookie
-- [ ] T046 [P] [US4] 撰寫 `frontend/src/features/answer-board/AnswerBoard.test.tsx`：每題列出敘述與所有組別（含未送出）；已送出的組顯示答案與順位、依順位排列；收到新的 view 後更新；答案以純文字顯示
-- [ ] T047 [P] [US5] 撰寫 `frontend/src/features/answer-board/ResultConfirmationPanel.test.tsx`：ENDED 顯示每題目前判定（預設標示）；選擇其他組時先顯示 `role="dialog"` 確認提示（題號、原判定 → 新判定），取消不送請求、確認才送；「無人答對」同樣需確認；沒有提交的題目只能是「無人答對」；選擇與目前相同的判定不跳出提示；「公布結果」先顯示「公布後不可再改選」確認；伺服器回 `DECISION_LOCKED`／`INVALID_TRANSITION` 時顯示訊息
-- [ ] T048 [P] [US5] 撰寫 `frontend/src/shared/components/PublishedResults.test.tsx` 與 `frontend/src/features/student-activity/AwaitingConfirmation.test.tsx`：學生 ENDED 只顯示「老師確認中」、不顯示任何答案；公布結果每題顯示敘述、勝出組或「無人答對」、各組答案與順位（學生與老師共用元件），全部純文字
-- [ ] T049 [P] 撰寫 `frontend/src/features/answer-board/noUnsafeHtmlAnswering.test.ts`：以 `?raw` 讀取本功能所有新元件原始碼，斷言不含 `dangerouslySetInnerHTML` 與 `innerHTML`（不修改子功能 2 補充的 `noUnsafeHtml.test.ts`）
-- [ ] T050 執行 T044–T049 確認紅燈
+- [x] T044 [P] [US1] 撰寫 `frontend/src/features/student-activity/StudentQuestions.test.tsx`：PREPARING 只顯示組別與階段、沒有題目；ANSWERING 依 view 列出題號、「第 1 格」「第 2 格」與敘述；敘述含 `<script>alert(1)</script>`、`<b>粗</b>`、`**Markdown**`、`https://example.com` 與換行時原樣顯示（`textContent` 相等、沒有 `<b>`／`<a>`／`<script>` 元素）；空敘述顯示「（無題目敘述）」；已截斷顯示截斷標示
+- [x] T045 [P] [US2] 撰寫 `frontend/src/features/student-activity/AnsweringView.test.tsx`：題 1 兩格都填才送出，請求本體為 `{questionNumber: "1", answers: [兩格]}`（**整題一次送出**）；有空白格時不送出並標示哪幾格未填；字數提示「n／200」以 `graphemeLength` 計算（貼入家庭表情顯示 1／200）、201 字顯示超過提示並停用送出；伺服器回 `ANSWER_TOO_LONG`／`INCOMPLETE_ANSWER` 時標出對應格、回 `ALREADY_SUBMITTED` 時顯示訊息；收到含 `ownSubmissions` 的 view 後該題顯示「本組已送出」、答案以純文字顯示且不可編輯；草稿不寫入 localStorage／sessionStorage／Cookie
+- [x] T046 [P] [US4] 撰寫 `frontend/src/features/answer-board/AnswerBoard.test.tsx`：每題列出敘述與所有組別（含未送出）；已送出的組顯示答案與順位、依順位排列；收到新的 view 後更新；答案以純文字顯示
+- [x] T047 [P] [US5] 撰寫 `frontend/src/features/answer-board/ResultConfirmationPanel.test.tsx`：ENDED 顯示每題目前判定（預設標示）；選擇其他組時先顯示 `role="dialog"` 確認提示（題號、原判定 → 新判定），取消不送請求、確認才送；「無人答對」同樣需確認；沒有提交的題目只能是「無人答對」；選擇與目前相同的判定不跳出提示；「公布結果」先顯示「公布後不可再改選」確認；伺服器回 `DECISION_LOCKED`／`INVALID_TRANSITION` 時顯示訊息
+- [x] T048 [P] [US5] 撰寫 `frontend/src/shared/components/PublishedResults.test.tsx` 與 `frontend/src/features/student-activity/AwaitingConfirmation.test.tsx`：學生 ENDED 只顯示「老師確認中」、不顯示任何答案；公布結果每題顯示敘述、勝出組或「無人答對」、各組答案與順位（學生與老師共用元件），全部純文字
+- [x] T049 [P] 撰寫 `frontend/src/features/answer-board/noUnsafeHtmlAnswering.test.ts`：以 `?raw` 讀取本功能所有新元件原始碼，斷言不含 `dangerouslySetInnerHTML` 與 `innerHTML`（不修改子功能 2 補充的 `noUnsafeHtml.test.ts`）
+- [x] T050 執行 T044–T049 確認紅燈
 
 ## Phase 11: 前端實作
 
-- [ ] T051 [US1] 實作 `frontend/src/features/student-activity/StudentActivityPage.tsx` 依 `view.phase` 切換畫面，題目以 `QuestionCellDescription` 顯示，使 T044 綠燈；**必須保留子功能 1 的畫面約定，使既有 `StudentActivityPage.test.tsx` 一行不改即通過**：準備中仍顯示提示文字「等待老師開啟搶答」、保留 `data-testid="student-group"` 與 `PhaseBadge` 的 `data-testid="phase-badge"`；`view` 為 `null`（尚未收到 `snapshot.view`）時收到 `phase_changed` 仍正常顯示新階段，不拋錯（經檢查可達成，不需列為 E6）
-- [ ] T052 [US2] 實作 `frontend/src/features/student-activity/AnsweringView.tsx` 與 `frontend/src/api/http.ts` 的 `submitAnswers()`，使 T045 綠燈
-- [ ] T053 [US4] 實作 `frontend/src/features/answer-board/AnswerBoard.tsx` 並放入 `frontend/src/features/teacher-console/TeacherConsole.tsx`（搶答中以後顯示），使 T046 綠燈
-- [ ] T054 [US5] 實作 `frontend/src/features/answer-board/ResultConfirmationPanel.tsx`（判定選擇、確認對話框沿用 `GroupPanel` 的 `role="dialog"` 做法、公布結果）、`frontend/src/shared/components/PublishedResults.tsx`、`frontend/src/features/student-activity/AwaitingConfirmation.tsx`，使 T047–T049 綠燈；執行 `npm test` 與 `npm run build` 全部通過
+- [x] T051 [US1] 實作 `frontend/src/features/student-activity/StudentActivityPage.tsx` 依 `view.phase` 切換畫面，題目以 `QuestionCellDescription` 顯示，使 T044 綠燈；**必須保留子功能 1 的畫面約定，使既有 `StudentActivityPage.test.tsx` 一行不改即通過**：準備中仍顯示提示文字「等待老師開啟搶答」、保留 `data-testid="student-group"` 與 `PhaseBadge` 的 `data-testid="phase-badge"`；`view` 為 `null`（尚未收到 `snapshot.view`）時收到 `phase_changed` 仍正常顯示新階段，不拋錯（經檢查可達成，不需列為 E6）
+- [x] T052 [US2] 實作 `frontend/src/features/student-activity/AnsweringView.tsx` 與 `frontend/src/api/http.ts` 的 `submitAnswers()`，使 T045 綠燈
+- [x] T053 [US4] 實作 `frontend/src/features/answer-board/AnswerBoard.tsx` 並放入 `frontend/src/features/teacher-console/TeacherConsole.tsx`（搶答中以後顯示），使 T046 綠燈
+- [x] T054 [US5] 實作 `frontend/src/features/answer-board/ResultConfirmationPanel.tsx`（判定選擇、確認對話框沿用 `GroupPanel` 的 `role="dialog"` 做法、公布結果）、`frontend/src/shared/components/PublishedResults.tsx`、`frontend/src/features/student-activity/AwaitingConfirmation.tsx`，使 T047–T049 綠燈；執行 `npm test` 與 `npm run build` 全部通過
 
 ---
 
 ## Phase 12: Polish & 收尾
 
-- [ ] T055 回歸檢查：執行後端、前端全部測試與 `npm run build`，在 `regression-baseline.md` 記錄完成後的數量與新增測試檔；逐檔比對既有測試數量不減少；
+- [x] T055 回歸檢查：執行後端、前端全部測試與 `npm run build`，在 `regression-baseline.md` 記錄完成後的數量與新增測試檔；逐檔比對既有測試數量不減少；
   - **測試檔比對**：執行 `git diff --name-status main -- backend/tests "frontend/src/**/*.test.*"`，確認被修改（`M`）的既有測試檔只有 E1–E5 所列的 5 個檔案；再以 `git diff main -- <該檔>` 對照 T001「E1–E5 修訂前紀錄」逐一確認：修改只在所列測試內、E1 的改名與新斷言與清單相同、E2–E5 仍為完全相等或更嚴格的斷言；
   - **元件檔另外比對**：執行 `git diff --name-status main -- frontend/src ":(exclude)frontend/src/**/*.test.*"`，確認被修改的既有元件只有 tasks 中列出的檔案（`QuestionImportPanel.tsx`（T043，DOM 不變）、`StudentActivityPage.tsx`、`TeacherConsole.tsx`、`types.ts`、`http.ts`、`SessionProvider.tsx`、`PhaseSyncClient.ts`），其餘為新增（`A`）；
   - 子功能 2 補充的 `QuestionImportPanel` 相關測試與 `StudentActivityPage.test.tsx` 一行未改
-- [ ] T056 [P] 收尾圖表：在 `diagrams/sf2-class.puml` 的 `hide empty members` 之後加入 `scale max 4000 width`（附註解說明避免超過 PlantUML 4096 px 上限被裁切），執行 `java -jar plantuml.jar "./diagrams/*.puml"` 重新產圖，確認 `sf2-class.png` 寬度不超過 4096 px 且右側完整
-- [ ] T057 [P] 機敏資料與儲存檢查：`test_no_secrets_leak.py`、`noBrowserStorage.test.tsx`、`test_no_cookies.py` 未修改且通過；以 `git grep` 確認新程式與文件沒有金鑰、`private_key` 或真實 token
-- [ ] T058 [P] 建立 `specs/004-answering-and-results/manual-verification.md`：複製 quickstart.md §3 的 H1–H16 表格（欄位：操作、預期結果、實際結果、計時（秒）、通過、執行者／日期），以及表格前的「執行紀錄」欄位：開始時間、結束時間、總耗時（須在 15 分鐘內，SC-010）、執行者是否熟悉本系統（是／否；SC-010 要求不熟悉系統的同學執行）；**只留模板，所有結果欄位空白**；檔首註明「此任務完成且全部通過前，不可合併子功能 3＋4 的 PR」
+- [x] T056 [P] 收尾圖表：在 `diagrams/sf2-class.puml` 的 `hide empty members` 之後加入 `scale max 4000 width`（附註解說明避免超過 PlantUML 4096 px 上限被裁切），執行 `java -jar plantuml.jar "./diagrams/*.puml"` 重新產圖，確認 `sf2-class.png` 寬度不超過 4096 px 且右側完整
+- [x] T057 [P] 機敏資料與儲存檢查：`test_no_secrets_leak.py`、`noBrowserStorage.test.tsx`、`test_no_cookies.py` 未修改且通過；以 `git grep` 確認新程式與文件沒有金鑰、`private_key` 或真實 token
+- [x] T058 [P] 建立 `specs/004-answering-and-results/manual-verification.md`：複製 quickstart.md §3 的 H1–H16 表格（欄位：操作、預期結果、實際結果、計時（秒）、通過、執行者／日期），以及表格前的「執行紀錄」欄位：開始時間、結束時間、總耗時（須在 15 分鐘內，SC-010）、執行者是否熟悉本系統（是／否；SC-010 要求不熟悉系統的同學執行）；**只留模板，所有結果欄位空白**；檔首註明「此任務完成且全部通過前，不可合併子功能 3＋4 的 PR」
 - [ ] T059 【由人執行，不可由 AI 填寫】依 `manual-verification.md` 以真實 Google 試算表與多個瀏覽器分頁逐步執行 H1–H16，填寫實際結果、計時、通過與執行者／日期，以及開始／結束時間、總耗時（須在 15 分鐘內，SC-010）與執行者是否熟悉系統；**完成且全部通過前不可合併 PR**
-- [ ] T060 圖表與程式碼一致性驗證（constitution 原則 VIII，最後執行）：依 quickstart.md §4 逐項比對 `diagrams/sf34-class.puml`、`sf34-submit-sequence.puml`、`sf34-result-sequence.puml`、`system-component.puml` 與程式碼（類別與方法名稱、送出檢查順序、錯誤代碼、轉換後掛鉤、推送對象）；結果寫入 `specs/004-answering-and-results/diagram-consistency.md`；有差異則改程式或改圖並重新產生 PNG
+- [x] T060 圖表與程式碼一致性驗證（constitution 原則 VIII，最後執行）：依 quickstart.md §4 逐項比對 `diagrams/sf34-class.puml`、`sf34-submit-sequence.puml`、`sf34-result-sequence.puml`、`system-component.puml` 與程式碼（類別與方法名稱、送出檢查順序、錯誤代碼、轉換後掛鉤、推送對象）；結果寫入 `specs/004-answering-and-results/diagram-consistency.md`；有差異則改程式或改圖並重新產生 PNG
 
 ## ✋ 檢查點 3（PR 前）
 

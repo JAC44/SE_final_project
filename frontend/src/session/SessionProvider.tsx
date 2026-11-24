@@ -8,7 +8,7 @@ import {
   useState,
   type ReactNode,
 } from "react";
-import type { GroupSummary, ImportSummary, Phase } from "../api/types";
+import type { GroupSummary, ImportSummary, Phase, View } from "../api/types";
 import { PhaseSyncClient } from "../sync/PhaseSyncClient";
 
 export interface TeacherLoginResponse {
@@ -34,6 +34,8 @@ interface SessionState {
   groups: GroupSummary[];
   /** 目前題庫摘要（老師專用；學生永遠是 null） */
   questions: ImportSummary | null;
+  /** 伺服器依角色與階段投影的 view（子功能 3＋4）；尚未收到（或舊伺服器沒有 view）時是 null。 */
+  view: View | null;
   notice: string | null;
 }
 
@@ -44,6 +46,7 @@ const EMPTY: SessionState = {
   phase: null,
   groups: [],
   questions: null,
+  view: null,
   notice: null,
 };
 
@@ -56,6 +59,8 @@ interface SessionContextValue extends SessionState {
   clearSession: (notice?: string) => void;
   /** 匯入畫面進入時以 import-status 的 current 初始化；之後由 questions_updated 更新。 */
   setQuestions: (summary: ImportSummary | null) => void;
+  /** 以伺服器回應中的 view 立即更新（例如送出答案成功）；內容仍然來自伺服器。 */
+  setView: (view: View | null) => void;
 }
 
 const SessionContext = createContext<SessionContextValue | null>(null);
@@ -84,10 +89,11 @@ export function SessionProvider({ children }: { children: ReactNode }) {
         onSnapshot: (msg) =>
           setState((s) =>
             msg.role === "teacher"
-              ? { ...s, phase: msg.phase, groups: msg.groups }
-              : { ...s, phase: msg.phase, group: msg.group },
+              ? { ...s, phase: msg.phase, groups: msg.groups, view: msg.view ?? null }
+              : { ...s, phase: msg.phase, group: msg.group, view: msg.view ?? null },
           ),
         onPhaseChanged: (phase) => setState((s) => ({ ...s, phase })),
+        onViewUpdated: (view) => setState((s) => ({ ...s, view })),
         onGroupsUpdated: (groups) => setState((s) => ({ ...s, groups })),
         onQuestionsUpdated: (summary) =>
           setState((s) => (s.role === "teacher" ? { ...s, questions: summary } : s)),
@@ -110,6 +116,7 @@ export function SessionProvider({ children }: { children: ReactNode }) {
         phase: res.phase,
         groups: res.groups,
         questions: null,
+        view: null,
         notice: null,
       });
       startClient(res.sessionToken);
@@ -126,6 +133,7 @@ export function SessionProvider({ children }: { children: ReactNode }) {
         phase: res.phase,
         groups: [],
         questions: null,
+        view: null,
         notice: null,
       });
       startClient(res.sessionToken);
@@ -138,11 +146,20 @@ export function SessionProvider({ children }: { children: ReactNode }) {
     [],
   );
 
+  const setView = useCallback((view: View | null) => setState((s) => ({ ...s, view })), []);
+
   useEffect(() => stopClient, [stopClient]);
 
   const value = useMemo(
-    () => ({ ...state, startTeacherSession, startStudentSession, clearSession, setQuestions }),
-    [state, startTeacherSession, startStudentSession, clearSession, setQuestions],
+    () => ({
+      ...state,
+      startTeacherSession,
+      startStudentSession,
+      clearSession,
+      setQuestions,
+      setView,
+    }),
+    [state, startTeacherSession, startStudentSession, clearSession, setQuestions, setView],
   );
   return <SessionContext.Provider value={value}>{children}</SessionContext.Provider>;
 }

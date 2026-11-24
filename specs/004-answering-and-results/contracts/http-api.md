@@ -43,11 +43,11 @@
   與目前判定相同時 `changed: false`，不推送。
 - 依伺服器收到順序套用，後到者生效，不比對畫面上的原判定（clarify Q3）。
 
-| 情況 | 狀態 | `code` | 訊息 |
-|------|------|--------|------|
-| 階段不是已結束（含結果已公布） | 409 | `DECISION_LOCKED` | 目前階段為「{階段}」，無法變更判定 |
-| 題號不存在 | 404 | `QUESTION_NOT_FOUND` | 題號不存在 |
-| `WINNER` 但該組未送出此題（含沒有任何提交的題目） | 422 | `GROUP_NOT_SUBMITTED` | 只能選擇有送出此題答案的組別 |
+| 情況 | 狀態 | `code` | 訊息 | 額外欄位 |
+|------|------|--------|------|----------|
+| 階段不是已結束（含結果已公布） | 409 | `DECISION_LOCKED` | 目前階段為「{階段}」，無法變更判定 | `phase`（目前階段名稱，例如 `RESULT_PUBLISHED`） |
+| 題號不存在 | 404 | `QUESTION_NOT_FOUND` | 題號不存在 | |
+| `WINNER` 但該組未送出此題（含沒有任何提交的題目） | 422 | `GROUP_NOT_SUBMITTED` | 只能選擇有送出此題答案的組別 | |
 
 ## `POST /api/activity/phase/publish-result`
 

@@ -53,7 +53,7 @@ else 老師確認
     Confirm --> API : DECISION_LOCKED（說明目前階段）
     API --> TUI : 錯誤訊息，判定不變
   else 已結束
-    Confirm -> Decisions : get("1")（題號存在？）
+    Confirm -> Confirm : 題號存在於題庫？（QuestionBank.current()）
     alt 題號不存在
       Confirm --> API : QUESTION_NOT_FOUND
       API --> TUI : 「題號不存在」，判定不變

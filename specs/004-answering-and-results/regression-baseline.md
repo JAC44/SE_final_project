@@ -116,3 +116,44 @@
 | 後端測試 | 603 passed、2 xfailed | **722 passed**（新增 119 個；兩個 `xfail(strict)` 已於 T036 移除並轉為一般測試） |
 | 前端測試 | 91 passed | 91 passed（未動） |
 | 既有測試的修訂 | E2–E5 | 另有 E1：`test_no_publish_result_endpoint` → `test_publish_result_requires_ended`（`# 由 004 修訂`）。E2–E5 的檔案相對階段 1 的 commit 沒有任何變動 |
+
+## 階段 3 紅燈紀錄（T040–T054，前端）
+
+先建立只含 `throw new Error("not implemented: T041")` 或 `return null` 的暫時樁（`graphemeLength`、`AnsweringView`、`AwaitingConfirmation`、`AnswerBoard`、`ResultConfirmationPanel`、`PublishedResults`），再第一次執行。
+
+| 任務 | 測試檔 | 第一次執行 | 失敗原因 |
+|------|--------|------------|----------|
+| T040 | `graphemeLength.test.ts` | 19 failed／21 | `Error: not implemented: T041` |
+| T042 | `viewSync.test.ts` | 7 failed／9 | `view` 狀態不存在：`expected { phase } to deeply equal { phase, view }` |
+| T044 | `StudentQuestions.test.tsx` | 6 failed／8 | 找不到 `data-testid="question-1"`（尚未顯示題目） |
+| T045 | `AnsweringView.test.tsx` | 15 failed／16 | 找不到 `題 1 第 1 格` 作答欄（暫時樁回傳 null） |
+| T046 | `AnswerBoard.test.tsx` | 6 failed／7 | 找不到 `board-1`、`board-row-1-Group1` |
+| T047 | `ResultConfirmationPanel.test.tsx` | 11 failed／12 | 找不到 `題 1 判定` 選單與「公布結果」按鈕 |
+| T048 | `PublishedResults.test.tsx` | 8 failed／8 | 找不到 `result-1`、`decision-1` |
+| T048 | `AwaitingConfirmation.test.tsx` | 4 failed／4 | 找不到「老師確認中」 |
+| 合計 | | **76 failed** | 全部是功能未實作 |
+
+**一開始就綠燈的兩組**：
+- T043 `QuestionDescriptionDom.test.tsx`（2 個）：這是「抽出共用元件前後 DOM 必須相同」的守門測試，**刻意先以原本的實作寫成並通過**，抽出之後仍通過。
+  以突變證明有效：拿掉共用元件的 `white-space: pre-wrap` → 這組與既有的 003 `QuestionDescriptions.test.tsx`、`StudentQuestions.test.tsx` 共 4 個轉紅。
+- T049 `noUnsafeHtmlAnswering.test.ts`（17 個）：寫的時候暫時樁沒有任何被禁止的字串，所以綠燈。以突變證明有效：在 `AnswerBoard.tsx` 放入 `dangerouslySetInnerHTML` → 該組轉紅。
+
+## 階段 3 完成後的結果（T040–T060）
+
+| 項目 | 階段 2／基準 | 階段 3 完成後 |
+|------|--------------|----------------|
+| 後端測試 | 722 passed | **722 passed**（未動） |
+| 前端測試 | 基準 91 passed（11 檔） | **195 passed**（21 檔；新增 104 個、新增 10 個測試檔；既有 91 個一行未改且全部通過） |
+| 前端建置 | 通過 | 通過（`tsc --noEmit` ＋ `vite build`） |
+
+前端新增測試檔：`graphemeLength.test.ts`（21）、`viewSync.test.ts`（9）、`QuestionDescriptionDom.test.tsx`（2）、`StudentQuestions.test.tsx`（8）、`AnsweringView.test.tsx`（16）、
+`AnswerBoard.test.tsx`（7）、`ResultConfirmationPanel.test.tsx`（12）、`PublishedResults.test.tsx`（8）、`AwaitingConfirmation.test.tsx`（4）、`noUnsafeHtmlAnswering.test.ts`（17）。
+
+### T055 既有測試檢查
+
+`git diff --name-status main -- backend/tests "frontend/src/**/*.test.*" frontend/src/test`：被修改（`M`）的既有測試檔只有 **E1～E5 的 5 個檔案**
+（`test_activity.py`、`test_student_channel.py`、`test_ws_channel.py`、`test_questions_updated.py`、`test_phase_broadcast.py`），其餘都是新增（`A`）；前端沒有任何既有測試檔被修改。
+`test_no_secrets_leak.py`、`noBrowserStorage.test.tsx`、`test_no_cookies.py` 未修改且通過。
+
+`git diff --name-status main -- frontend/src`（排除測試）被修改的既有元件：`QuestionImportPanel.tsx`（T043，DOM 不變）、`StudentActivityPage.tsx`、`TeacherConsole.tsx`、
+`types.ts`、`http.ts`、`SessionProvider.tsx`、`PhaseSyncClient.ts`，與 tasks 列出的檔案相同，其餘都是新增。

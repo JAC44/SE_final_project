@@ -129,16 +129,17 @@ Submit --> Rank : 決定順位
 Submit --> Submissions
 Submit ..> QBank : 題號與作答格數
 Submit --> ABC : 本組已送出（只送該組）；\n作答狀況（只送老師）
-Phase ..> Decisions : 結束搶答時建立預設判定
-Phase --> ABC : 開啟搶答後題目下發（送所有學生）
+Phase ..> Decisions : 轉換後掛鉤：結束搶答建立預設判定、\n公布結果鎖定判定
+Phase --> ABC : 每次階段變更後 pushViews(全部)：\n開啟搶答題目下發、結束搶答、公布結果
 Judge --> Decisions
 Judge ..> Submissions : 只能改選有送出的組別
 Judge --> Phase : 公布結果（已結束 → 結果已公布）
-Judge --> ABC : 判定變更（只送老師）；\n公布結果（送所有人）
+Judge --> ABC : 判定變更（只送老師）
 SView ..> QBank : 題目與敘述（不含作答格位置）
 SView ..> Submissions
 SView ..> Decisions
 SView ..> Phase
+SView ..> Groups : 老師 view 的全部組別代碼
 ABC --> SView : 每個推送對象 project()
 ABC --> Broadcaster : 沿用連線清單
 Csv --> Judge
@@ -162,7 +163,7 @@ note bottom of SF2
 end note
 
 note bottom of SF34
-  子功能 3＋4：規格階段（specs/004-answering-and-results）
+  子功能 3＋4：後端與前端已實作（specs/004-answering-and-results）
   搶答中學生只收到題目與本組狀態；已結束只看到「老師確認中」；
   公布後所有人看到結果。子功能 5 套件為後續預留
 end note
