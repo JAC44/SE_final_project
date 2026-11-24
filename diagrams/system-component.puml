@@ -53,7 +53,7 @@ node "本機伺服器" {
     [提交紀錄\nSubmissionBook] as Submissions
     [結果確認服務\nResultConfirmationService\n(預設最早提交 / 改選 / 無人答對 / 公布)] as Judge
     [判定紀錄\nResultDecisionBook] as Decisions
-    [學生畫面資料組裝\nStudentViewBuilder\n(依階段決定學生可見內容)] as SView
+    [資訊投影\nViewProjector\n(依角色 × 階段產生可見內容，唯一來源)] as SView
     [作答相關通知\nAnswerBroadcaster] as ABC
   }
   package "子功能 5：匯出" as SF5 {
@@ -99,7 +99,8 @@ HttpApi --> Writer
 RtChannel --> Sessions
 RtChannel --> Groups : 老師快照的組別人數
 RtChannel --> Phase : 快照的目前階段
-RtChannel --> SView : 學生快照（依階段）
+RtChannel --> SView : snapshot.view（含重新連線）
+HttpApi --> SView : GET /api/view
 
 Auth --> Sessions
 Groups --> Sessions
@@ -138,6 +139,7 @@ SView ..> QBank : 題目與敘述（不含作答格位置）
 SView ..> Submissions
 SView ..> Decisions
 SView ..> Phase
+ABC --> SView : 每個推送對象 project()
 ABC --> Broadcaster : 沿用連線清單
 Csv --> Judge
 Writer --> Judge

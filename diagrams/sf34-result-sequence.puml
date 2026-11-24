@@ -15,24 +15,28 @@ participant "ActivityPhaseManager" as Phase
 participant "ResultConfirmationService" as Confirm
 participant "ResultDecisionBook" as Decisions
 participant "SubmissionBook" as Book
-participant "StudentViewBuilder" as View
+participant "ViewProjector" as View
 participant "AnswerBroadcaster" as ABC
 
 == 1. 結束搶答與預設判定 ==
 T -> TUI : 按「結束搶答」
-TUI -> API : 結束搶答（老師 token）
-API -> Phase : endAnswering()（共用鎖內）
-Phase -> Decisions : initDefaults(題目, SubmissionBook)
+TUI -> API : POST /api/activity/phase/end-answering（老師 token）
+API -> Phase : endAnswering()
+activate Phase
+Phase -> Phase : 取得 activityLock，轉為「已結束」
+Phase -> Decisions : 轉換後掛鉤：initDefaults(題目, SubmissionBook)
 note right of Decisions
   有提交的題目 → rank 1 的組別（isDefault）
   沒有提交的題目 → 無人答對
 end note
-Phase --> API : 已轉為「已結束」
-Phase -> ABC : 階段變更
-ABC -> SUI : 所有學生：階段「已結束」\n（不含任何題目、答案、順位或判定）
-SUI --> S : 2 秒內只顯示「老師確認中」
-ABC -> TUI : 只送老師：作答狀況 ＋ 各題預設判定
+Phase -> ABC : phase_changed → 全部；pushViews(全部)
+ABC -> View : project(每個連線)
+ABC -> SUI : view_updated（awaitingConfirmation；\n不含任何題目、答案、順位或判定）
+SUI --> S : 2 秒內只顯示「老師確認中」（連本組答案也不顯示）
+ABC -> TUI : view_updated（board ＋ 各題預設判定）
 ABC -> TUI2 : 同上
+Phase -> Phase : 釋放 activityLock
+deactivate Phase
 
 == 2. 改選勝出組或標記無人答對 ==
 T -> TUI : 題 1 選擇 Group1（原為 Group2）
@@ -40,76 +44,87 @@ TUI --> T : 確認提示（題號、原判定 Group2 → 新判定 Group1）
 alt 老師取消
   TUI --> T : 判定不變
 else 老師確認
-  TUI -> API : 改選(題 1, Group1)（老師 token）
-  API -> Confirm : changeWinner("1", Group1)
-  Confirm -> Confirm : 取得共用鎖
+  TUI -> API : POST /api/results/decisions {"1", WINNER, Group1}
+  API -> API : requireTeacher
+  API -> Confirm : setDecision("1", WINNER, Group1)
+  Confirm -> Confirm : 取得 activityLock
   Confirm -> Phase : currentPhase()
   alt 不是「已結束」
-    Confirm --> API : 拒絕（說明目前階段；公布後不可再改）
+    Confirm --> API : DECISION_LOCKED（說明目前階段）
     API --> TUI : 錯誤訊息，判定不變
   else 已結束
     Confirm -> Book : Group1 有送出題 1？
     alt 未送出
-      Confirm --> API : 拒絕（只能選有送出的組別）
-    else 有送出
+      Confirm --> API : GROUP_NOT_SUBMITTED
+    else 與目前判定相同
+      Confirm --> API : changed = false（不推送）
+    else 有送出且不同
       Confirm -> Decisions : set(題 1 = Group1, isDefault = false)
-      Confirm --> API : 已更新
+      Confirm -> ABC : pushViews(全部老師)
+      ABC -> TUI : view_updated（decisions）
+      ABC -> TUI2 : 同上（2 秒內）
+      Confirm --> API : changed = true
       API --> TUI : 顯示新判定
-      Confirm -> ABC : notifyTeachersDecision(題 1)
-      ABC -> TUI2 : 只送老師：題 1 判定 Group1（2 秒內）
     end
   end
+  Confirm -> Confirm : 釋放 activityLock
 end
 note over SUI
   學生在「已結束」收不到任何判定變更
 end note
 note over TUI, TUI2
-  兩個老師分頁同時改選同一題：依伺服器收到順序套用，
-  後到者生效（不因畫面過時而拒絕），每次套用後同步所有老師分頁
+  兩個老師分頁同時改選同一題：依取得 activityLock 的順序套用，
+  後到者生效（不比對畫面上的原判定），每次套用後推送給所有老師分頁
 end note
 
 T -> TUI : 題 1 選擇「無人答對」
 TUI --> T : 確認提示
-TUI -> API : 標記無人答對(題 1)
-API -> Confirm : markNoCorrect("1")
+TUI -> API : POST /api/results/decisions {"1", NO_CORRECT}
+API -> Confirm : setDecision("1", NO_CORRECT)
 Confirm -> Decisions : set(題 1 = 無人答對)
-Confirm -> ABC : notifyTeachersDecision(題 1)
+Confirm -> ABC : pushViews(全部老師)
 ABC -> TUI2 : 題 1 無人答對
 
 == 3. 公布結果 ==
 T -> TUI : 按「公布結果」
 TUI --> T : 確認提示（公布後不可再改選）
-TUI -> API : 公布結果（老師 token）
+TUI -> API : POST /api/activity/phase/publish-result（老師 token）
 API -> Confirm : publish()
-Confirm -> Phase : publishResult()（共用鎖內，已結束 → 結果已公布；\n以當下最新判定為準）
+Confirm -> Phase : publishResult()
+activate Phase
+Phase -> Phase : 取得 activityLock
 alt 目前不是「已結束」（例如另一個老師分頁已公布）
-  Phase --> Confirm : 拒絕（目前階段）
+  Phase --> Confirm : INVALID_TRANSITION
   Confirm --> API : 拒絕
   API --> TUI : 「目前階段為『結果已公布』，無法執行此操作」
 else 轉換成功（只發生一次）
-  Phase --> Confirm : 已轉為「結果已公布」
-  Confirm -> View : 組裝 PublishedResult\n（各題敘述、判定、各組答案與順位）
-  Confirm -> ABC : sendPublishedResult(result)
-  ABC -> SUI : 所有學生：公布結果
-  ABC -> TUI : 所有老師：公布結果
+  Phase -> Phase : 轉為「結果已公布」
+  Phase -> Decisions : 轉換後掛鉤：lock()（以當下最新判定為準）
+  Phase -> ABC : phase_changed → 全部；pushViews(全部)
+  ABC -> View : project(每個連線) → results\n（各題敘述、判定、各組答案與順位）
+  ABC -> SUI : view_updated（公布結果）
+  ABC -> TUI : 同上
   ABC -> TUI2 : 同上
   SUI --> S : 2 秒內顯示每題敘述、勝出組或「無人答對」、\n各組答案與提交順位（純文字）
+  Phase --> Confirm : 已轉為「結果已公布」
 end
+Phase -> Phase : 釋放 activityLock
+deactivate Phase
 
 == 4. 重新整理或新開分頁 ==
 S -> SUI : 新分頁重新輸入組別代碼
-SUI -> API : 加入(code)
-API -> View : snapshotFor(member)
+SUI -> API : POST /api/students/join → WebSocket auth
+API -> View : project(member)
 alt 準備中
   View --> API : 組別 ＋ 階段（無題目）
 else 搶答中
-  View --> API : 題目 ＋ 本組送出狀態與答案
+  View --> API : 題目 ＋ 本組 ownSubmissions
 else 已結束
-  View --> API : 組別 ＋ 階段（老師確認中）
+  View --> API : 組別 ＋ 階段 ＋ awaitingConfirmation
 else 結果已公布
-  View --> API : PublishedResult
+  View --> API : results
 end
-API --> SUI : 快照
+API --> SUI : snapshot（含 view）
 SUI --> S : 畫面與目前階段一致
 note over Confirm
   confirmedResults()：公布後的每題判定與勝出組各格答案，
