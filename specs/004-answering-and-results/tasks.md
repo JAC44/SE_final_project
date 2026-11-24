@@ -225,7 +225,7 @@
 - [x] T056 [P] 收尾圖表：在 `diagrams/sf2-class.puml` 的 `hide empty members` 之後加入 `scale max 4000 width`（附註解說明避免超過 PlantUML 4096 px 上限被裁切），執行 `java -jar plantuml.jar "./diagrams/*.puml"` 重新產圖，確認 `sf2-class.png` 寬度不超過 4096 px 且右側完整
 - [x] T057 [P] 機敏資料與儲存檢查：`test_no_secrets_leak.py`、`noBrowserStorage.test.tsx`、`test_no_cookies.py` 未修改且通過；以 `git grep` 確認新程式與文件沒有金鑰、`private_key` 或真實 token
 - [x] T058 [P] 建立 `specs/004-answering-and-results/manual-verification.md`：複製 quickstart.md §3 的 H1–H16 表格（欄位：操作、預期結果、實際結果、計時（秒）、通過、執行者／日期），以及表格前的「執行紀錄」欄位：開始時間、結束時間、總耗時（須在 15 分鐘內，SC-010）、執行者是否熟悉本系統（是／否；SC-010 要求不熟悉系統的同學執行）；**只留模板，所有結果欄位空白**；檔首註明「此任務完成且全部通過前，不可合併子功能 3＋4 的 PR」
-- [ ] T059 【由人執行，不可由 AI 填寫】依 `manual-verification.md` 以真實 Google 試算表與多個瀏覽器分頁逐步執行 H1–H16，填寫實際結果、計時、通過與執行者／日期，以及開始／結束時間、總耗時（須在 15 分鐘內，SC-010）與執行者是否熟悉系統；**完成且全部通過前不可合併 PR**
+- [x] T059 【由人執行，不可由 AI 填寫】依 `manual-verification.md` 以真實 Google 試算表與多個瀏覽器分頁逐步執行 H1–H16，填寫實際結果、計時、通過與執行者／日期，以及開始／結束時間、總耗時（須在 15 分鐘內，SC-010）與執行者是否熟悉系統；**完成且全部通過前不可合併 PR**
 - [x] T060 圖表與程式碼一致性驗證（constitution 原則 VIII，最後執行）：依 quickstart.md §4 逐項比對 `diagrams/sf34-class.puml`、`sf34-submit-sequence.puml`、`sf34-result-sequence.puml`、`system-component.puml` 與程式碼（類別與方法名稱、送出檢查順序、錯誤代碼、轉換後掛鉤、推送對象）；結果寫入 `specs/004-answering-and-results/diagram-consistency.md`；有差異則改程式或改圖並重新產生 PNG
 
 ## ✋ 檢查點 3（PR 前）
