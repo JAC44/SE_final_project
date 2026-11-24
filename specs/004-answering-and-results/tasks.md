@@ -38,19 +38,19 @@
 
 ## Phase 1: Setup
 
-- [ ] T001 建立回歸基準 `specs/004-answering-and-results/regression-baseline.md`：在尚未修改任何程式或測試時執行 `cd backend; uv run pytest -q`、`cd frontend; npm test`、`cd frontend; npm run build`，記錄 HEAD、總數與**每個測試檔的測試數量**（後端、前端各一張表）；另建「E1–E5 修訂前紀錄」表，逐列記下下方修訂清單 5 個測試的檔案、**原本的測試名稱**與**原斷言摘要**（例如 E1 `test_no_publish_result_endpoint`：`publish-result` 回 404），供 T055 逐一比對；不記錄任何金鑰或環境變數值
+- [x] T001 建立回歸基準 `specs/004-answering-and-results/regression-baseline.md`：在尚未修改任何程式或測試時執行 `cd backend; uv run pytest -q`、`cd frontend; npm test`、`cd frontend; npm run build`，記錄 HEAD、總數與**每個測試檔的測試數量**（後端、前端各一張表）；另建「E1–E5 修訂前紀錄」表，逐列記下下方修訂清單 5 個測試的檔案、**原本的測試名稱**與**原斷言摘要**（例如 E1 `test_no_publish_result_endpoint`：`publish-result` 回 404），供 T055 逐一比對；不記錄任何金鑰或環境變數值
 
 ---
 
 ## Phase 2: Foundational（所有 User Story 的前置）
 
-- [ ] T002 [P] 建立前後端共用的字數測試案例 `backend/tests/fixtures/grapheme_cases.json`：每筆 `{ "name", "text", "expected" }`，`text` 以 JSON `\u` 跳脫寫出碼位，內容逐列對應 `contracts/http-api.md` §字數計算：`中文，答案。`=6、`ABC def`=7、`👍`=1、`👍🏽`=1、家庭 `👨‍👩‍👧‍👦`（7 碼位）=1、`👩🏽‍💻`=1、`🏴󠁧󠁢󠁥󠁮󠁧󠁿`=1、鍵帽 `1️⃣`=1、`❤️`=1、`e`＋U+0301=1、U+1100 U+1161 U+11A8=1、`🇹🇼🇯🇵`=2、單一 `🇹`=1、`a\r\nb`=3；另以 `"repeat"` 欄位描述長字串：200 個家庭表情=200、199 個「中」＋`👍🏽`=200、201 個「中」=201
-- [ ] T003 [P] 撰寫 `backend/tests/unit/test_text_length.py`：參數化讀取 T002 的所有案例斷言 `count_graphemes(text) == expected`；另測空字串=0、純組合字元開頭（`́a`）=2 不拋例外
-- [ ] T004 [P] 撰寫 `backend/tests/unit/test_answer_domain.py`：`MAX_ANSWER_LENGTH == 200`；`normalize_answer()` 把 `\r\n`、`\r` 換成 `\n` 後 `strip()`（含 `　`、Tab、換行），中間空白與換行保留、不做 NFKC（全形「，」「Ａ」原樣）；`Answer`、`Submission`、`ResultDecision` 為 `frozen` dataclass（指派屬性拋 `FrozenInstanceError`）；`DecisionKind` 只有 `WINNER`、`NO_CORRECT`
-- [ ] T005 執行 T003、T004 確認紅燈（模組不存在或斷言失敗），記錄於 regression-baseline.md「紅燈紀錄」
-- [ ] T006 [P] 實作 `backend/app/domain/text_length.py` 的 `count_graphemes(text) -> int`（research R4 的 9 條規則，只用 `unicodedata` 標準程式庫，不新增相依套件），使 T003 通過
-- [ ] T007 [P] 實作 `backend/app/domain/answer.py`：`MAX_ANSWER_LENGTH = 200`、`normalize_answer()`、`Answer(sub_index, text)`、`Submission(question_number, group_code, answers, submitted_by, received_seq, rank, received_at)`、`DecisionKind`、`ResultDecision(question_number, kind, winner_group, is_default)`、`ConfirmedResult`（皆 `frozen=True`，欄位依 data-model.md），使 T004 通過
-- [ ] T008 [P] 在 `backend/app/errors.py` 的 `ERROR_TABLE` 新增 contracts/http-api.md 的代碼與訊息原文：`STUDENT_ONLY` 403「只有學生可以送出答案」、`ANSWERING_NOT_OPEN` 409「搶答尚未開始，無法送出」、`ANSWERING_CLOSED` 409「搶答已結束，無法送出」、`QUESTION_NOT_FOUND` 404「題號不存在」、`ALREADY_SUBMITTED` 409「本組已送出此題，不可修改」、`CELL_COUNT_MISMATCH` 422「作答格數量不符，請重新整理後再送出」、`INCOMPLETE_ANSWER` 422「第 {格號} 格尚未填寫」、`ANSWER_TOO_LONG` 422「第 {格號} 格超過 200 字」、`DECISION_LOCKED` 409「目前階段為「{階段}」，無法變更判定」、`GROUP_NOT_SUBMITTED` 422「只能選擇有送出此題答案的組別」；在 `backend/app/deps.py` 新增 `require_student`（非學生回 `STUDENT_ONLY`），既有代碼與 `require_teacher` 不變
+- [x] T002 [P] 建立前後端共用的字數測試案例 `backend/tests/fixtures/grapheme_cases.json`：每筆 `{ "name", "text", "expected" }`，`text` 以 JSON `\u` 跳脫寫出碼位，內容逐列對應 `contracts/http-api.md` §字數計算：`中文，答案。`=6、`ABC def`=7、`👍`=1、`👍🏽`=1、家庭 `👨‍👩‍👧‍👦`（7 碼位）=1、`👩🏽‍💻`=1、`🏴󠁧󠁢󠁥󠁮󠁧󠁿`=1、鍵帽 `1️⃣`=1、`❤️`=1、`e`＋U+0301=1、U+1100 U+1161 U+11A8=1、`🇹🇼🇯🇵`=2、單一 `🇹`=1、`a\r\nb`=3；另以 `"repeat"` 欄位描述長字串：200 個家庭表情=200、199 個「中」＋`👍🏽`=200、201 個「中」=201
+- [x] T003 [P] 撰寫 `backend/tests/unit/test_text_length.py`：參數化讀取 T002 的所有案例斷言 `count_graphemes(text) == expected`；另測空字串=0、純組合字元開頭（`́a`）=2 不拋例外
+- [x] T004 [P] 撰寫 `backend/tests/unit/test_answer_domain.py`：`MAX_ANSWER_LENGTH == 200`；`normalize_answer()` 把 `\r\n`、`\r` 換成 `\n` 後 `strip()`（含 `　`、Tab、換行），中間空白與換行保留、不做 NFKC（全形「，」「Ａ」原樣）；`Answer`、`Submission`、`ResultDecision` 為 `frozen` dataclass（指派屬性拋 `FrozenInstanceError`）；`DecisionKind` 只有 `WINNER`、`NO_CORRECT`
+- [x] T005 執行 T003、T004 確認紅燈（模組不存在或斷言失敗），記錄於 regression-baseline.md「紅燈紀錄」
+- [x] T006 [P] 實作 `backend/app/domain/text_length.py` 的 `count_graphemes(text) -> int`（research R4 的 9 條規則，只用 `unicodedata` 標準程式庫，不新增相依套件），使 T003 通過
+- [x] T007 [P] 實作 `backend/app/domain/answer.py`：`MAX_ANSWER_LENGTH = 200`、`normalize_answer()`、`Answer(sub_index, text)`、`Submission(question_number, group_code, answers, submitted_by, received_seq, rank, received_at)`、`DecisionKind`、`ResultDecision(question_number, kind, winner_group, is_default)`、`ConfirmedResult`（皆 `frozen=True`，欄位依 data-model.md），使 T004 通過
+- [x] T008 [P] 在 `backend/app/errors.py` 的 `ERROR_TABLE` 新增 contracts/http-api.md 的代碼與訊息原文：`STUDENT_ONLY` 403「只有學生可以送出答案」、`ANSWERING_NOT_OPEN` 409「搶答尚未開始，無法送出」、`ANSWERING_CLOSED` 409「搶答已結束，無法送出」、`QUESTION_NOT_FOUND` 404「題號不存在」、`ALREADY_SUBMITTED` 409「本組已送出此題，不可修改」、`CELL_COUNT_MISMATCH` 422「作答格數量不符，請重新整理後再送出」、`INCOMPLETE_ANSWER` 422「第 {格號} 格尚未填寫」、`ANSWER_TOO_LONG` 422「第 {格號} 格超過 200 字」、`DECISION_LOCKED` 409「目前階段為「{階段}」，無法變更判定」、`GROUP_NOT_SUBMITTED` 422「只能選擇有送出此題答案的組別」；在 `backend/app/deps.py` 新增 `require_student`（非學生回 `STUDENT_ONLY`），既有代碼與 `require_teacher` 不變
 
 **Checkpoint**：T003、T004 綠燈；既有測試仍全部通過。
 
@@ -64,15 +64,15 @@
 
 ### Tests（先寫，確認紅燈）
 
-- [ ] T009 [P] [US1] 撰寫 `backend/tests/unit/test_view_projector.py` 的 US1 部分：以 `FakeSheetsGateway.from_xlsx`（題組版範本）匯入後建立 `ViewProjector`；學生 PREPARING 的 view **完全等於** `{"role","phase","group"}` 三鍵；學生 ANSWERING 的 `questions` 依題目順序、每題 `number`、`cellCount`、`cells[{index, description, descriptionTruncated}]`，題 1 兩格的 description 等於 C5、C6 原文；空敘述為 `""`；序列化 JSON 不含 `cell`、`sheetName`、`spreadsheetId`、`numberCell` 字串；老師 PREPARING 的 view 等於 `{"role": "teacher", "phase": "PREPARING"}`；**另以參數化案例對格式變化版範本**（`specs/002-guided-notes-import/samples/` 的格式變化表單）執行相同斷言：題數、題號、每題 `cellCount` 與敘述（E3←B3 … E6←B6）皆取自題庫，不寫死欄位或列號（constitution 原則 IV）
-- [ ] T010 [US1] 撰寫 `backend/tests/ws/test_question_release.py`：1 老師＋30 學生連線，開啟搶答後每個學生依序收到 `phase_changed` 與含 `questions` 的 `view_updated`，全部在 2 秒內（SC-001）；搶答中 `POST /api/students/join` 後的第一則 `snapshot.view` 含題目；同一 token 斷線後重新 `auth` 的 `snapshot.view` 與 `GET /api/view` 回應相同；**200 題計時案例**：以 `FakeSheetsGateway.from_rows` 建立 200 題（每題 1–2 格、敘述各 100 字）的題庫，1 老師＋30 學生連線，開啟搶答後每個學生在 2 秒內收到含 200 題的 `view_updated`（plan Scale/Scope）。**同時依上方修訂清單完成 E2–E5**（保持 `==` 完全相等或更嚴格，加註 `# 由 004 修訂`）
-- [ ] T011 [US1] 執行 T009、T010 與 E2–E5 確認紅燈
+- [x] T009 [P] [US1] 撰寫 `backend/tests/unit/test_view_projector.py` 的 US1 部分：以 `FakeSheetsGateway.from_xlsx`（題組版範本）匯入後建立 `ViewProjector`；學生 PREPARING 的 view **完全等於** `{"role","phase","group"}` 三鍵；學生 ANSWERING 的 `questions` 依題目順序、每題 `number`、`cellCount`、`cells[{index, description, descriptionTruncated}]`，題 1 兩格的 description 等於 C5、C6 原文；空敘述為 `""`；序列化 JSON 不含 `cell`、`sheetName`、`spreadsheetId`、`numberCell` 字串；老師 PREPARING 的 view 等於 `{"role": "teacher", "phase": "PREPARING"}`；**另以參數化案例對格式變化版範本**（`specs/002-guided-notes-import/samples/` 的格式變化表單）執行相同斷言：題數、題號、每題 `cellCount` 與敘述（E3←B3 … E6←B6）皆取自題庫，不寫死欄位或列號（constitution 原則 IV）
+- [x] T010 [US1] 撰寫 `backend/tests/ws/test_question_release.py`：1 老師＋30 學生連線，開啟搶答後每個學生依序收到 `phase_changed` 與含 `questions` 的 `view_updated`，全部在 2 秒內（SC-001）；搶答中 `POST /api/students/join` 後的第一則 `snapshot.view` 含題目；同一 token 斷線後重新 `auth` 的 `snapshot.view` 與 `GET /api/view` 回應相同；**200 題計時案例**：以 `FakeSheetsGateway.from_rows` 建立 200 題（每題 1–2 格、敘述各 100 字）的題庫，1 老師＋30 學生連線，開啟搶答後每個學生在 2 秒內收到含 200 題的 `view_updated`（plan Scale/Scope）。**同時依上方修訂清單完成 E2–E5**（保持 `==` 完全相等或更嚴格，加註 `# 由 004 修訂`）
+- [x] T011 [US1] 執行 T009、T010 與 E2–E5 確認紅燈
 
 ### Implementation
 
-- [ ] T012 [US1] 建立 `backend/app/services/view_projector.py` 的 `ViewProjector.project(session) -> dict`：以白名單逐欄組裝（research R6、contracts/view-projection.md）；本任務完成學生 PREPARING、ANSWERING 的 `questions`（暫無 `ownSubmissions`）、ENDED 的 `awaitingConfirmation: true`，以及老師 PREPARING；`QuestionBank.current()` 為 `None` 時 `questions` 為 `[]`
-- [ ] T013 [US1] 在 `backend/app/services/broadcaster.py` 新增 `AnswerBroadcaster`（`push_views(targets)`、`all_sessions()`、`group_members_and_teachers(group)`、`teachers()`，沿用 `PhaseBroadcaster._send`，每個對象各自 `project()` 後送 `{"type":"view_updated","view":…}`）；修改 `backend/app/services/phase_manager.py` 的 `_transition`：在鎖內 `broadcast(notice)` 之後呼叫 `answer_broadcaster.push_views(all_sessions())`；`backend/app/state.py` 建立 `view_projector`、`answer_broadcaster`
-- [ ] T014 [US1] 修改 `backend/app/api/ws.py` 的 `_snapshot` 加入 `"view": state.view_projector.project(session)`（老師保留 `groups`）；新增 `backend/app/api/routers/view.py` 的 `GET /api/view`（`get_current_session`，回 `{"view": …}`）並在 `backend/app/main.py` 掛載；執行 T009、T010、E2–E5 及全部既有測試至綠燈
+- [x] T012 [US1] 建立 `backend/app/services/view_projector.py` 的 `ViewProjector.project(session) -> dict`：以白名單逐欄組裝（research R6、contracts/view-projection.md）；本任務完成學生 PREPARING、ANSWERING 的 `questions`（暫無 `ownSubmissions`）、ENDED 的 `awaitingConfirmation: true`，以及老師 PREPARING；`QuestionBank.current()` 為 `None` 時 `questions` 為 `[]`
+- [x] T013 [US1] 在 `backend/app/services/broadcaster.py` 新增 `AnswerBroadcaster`（`push_views(targets)`、`all_sessions()`、`group_members_and_teachers(group)`、`teachers()`，沿用 `PhaseBroadcaster._send`，每個對象各自 `project()` 後送 `{"type":"view_updated","view":…}`）；修改 `backend/app/services/phase_manager.py` 的 `_transition`：在鎖內 `broadcast(notice)` 之後呼叫 `answer_broadcaster.push_views(all_sessions())`；`backend/app/state.py` 建立 `view_projector`、`answer_broadcaster`
+- [x] T014 [US1] 修改 `backend/app/api/ws.py` 的 `_snapshot` 加入 `"view": state.view_projector.project(session)`（老師保留 `groups`）；新增 `backend/app/api/routers/view.py` 的 `GET /api/view`（`get_current_session`，回 `{"view": …}`）並在 `backend/app/main.py` 掛載；執行 T009、T010、E2–E5 及全部既有測試至綠燈
 
 **Checkpoint**：US1 後端完成；既有測試除 E1 外不受影響（E1 尚未修訂，因 publish-result 尚未實作，仍為 404）。
 
@@ -86,26 +86,26 @@
 
 ### Tests（先寫，確認紅燈）
 
-- [ ] T015 [P] [US2] 撰寫 `backend/tests/unit/test_submission_service.py`（以 `set_question_count` 或匯入題組版範本建立題庫，直接呼叫 `SubmissionService.submit`）：
+- [x] T015 [P] [US2] 撰寫 `backend/tests/unit/test_submission_service.py`（以 `set_question_count` 或匯入題組版範本建立題庫，直接呼叫 `SubmissionService.submit`）：
   - **各階段的階段檢查**：PREPARING → `ANSWERING_NOT_OPEN`；ENDED、RESULT_PUBLISHED → `ANSWERING_CLOSED`（每個階段各一個參數化案例，皆附 `phase`）；
   - **檢查順序**（research R2）：非搶答中＋內容空白 → 階段錯誤優先；題號不存在 → `QUESTION_NOT_FOUND`；已送出＋內容空白 → `ALREADY_SUBMITTED` 優先；格數不符 → `CELL_COUNT_MISMATCH`；
   - **整題拒絕且無部分資料**：題 1（2 格）只填第 1 格、第 2 格只有 `"  　\n"`、第 1 格 201 字（T002 案例）、兩格皆空、一格空一格過長（回 `INCOMPLETE_ANSWER` 且 `empty_cells`、`too_long_cells` 皆正確）——每個案例之後斷言 `SubmissionBook` 的內容、`submissions_of_group`、下一個序號與送出前完全相同；
   - 剛好 200 字（200 個家庭表情、199「中」＋`👍🏽`、前後空白＋200「中」）可送出；保存的答案為正規化後文字；
   - 接受後 `Submission` 不可變；`received_seq` 從 1 起全域遞增；同題 rank 依序 1、2、3
-- [ ] T016 [P] [US2] 撰寫 `backend/tests/unit/test_submission_concurrency.py`（`pytest.mark.anyio`）：
+- [x] T016 [P] [US2] 撰寫 `backend/tests/unit/test_submission_concurrency.py`（`pytest.mark.anyio`）：
   - **10 組同時送出同一題，重複 100 次**：每次建立全新 `AppState`、10 組各 1 名成員，以 `asyncio.gather` 同時 `submit`；斷言 rank 集合恰為 `{1..10}`、無重複、`received_seq` 嚴格遞增且與 rank 順序一致（SC-003）；
   - **同組 5 名成員同時送出同一題，重複 100 次**：恰 1 筆被接受、其餘 4 筆皆 `ALREADY_SUBMITTED`、保存的答案等於被接受那筆的內容（每名成員答案不同，SC-004）；
   - **送出與結束搶答同時**：以 `asyncio.gather` 交錯 20 筆送出與 1 次 `end_answering`，斷言被接受的提交 rank 連續無跳號、其餘皆 `ANSWERING_CLOSED`、結束後沒有新增提交；
   - 請求中夾帶的時間或順序不影響結果（服務介面不接受這些參數；API 層忽略多餘欄位由 T017 驗證）
-- [ ] T017 [P] [US2] 撰寫 `backend/tests/api/test_answers_api.py`：contracts/http-api.md 錯誤表每一列的狀態碼、`code`、訊息原文與額外欄位（`emptyCells`、`tooLongCells`、`expected`、`phase`；「第 1、3 格尚未填寫」的串接格式）；老師呼叫 → 403 `STUDENT_ONLY`；無 token → 401；**組別在準備中被移除後，以該組成員的舊 token 送出 → 401 `UNAUTHENTICATED`**（spec Edge Cases「非成員送出」）；**含中文題號**：以 `FakeSheetsGateway.from_rows` 建立題號為「第1題」「第2題」的題庫，`POST /api/answers` 本體 `{"questionNumber": "第1題", …}` 送出成功，回應 view 的 `ownSubmissions[0].questionNumber == "第1題"`（research R11）；本體夾帶 `clientTime`、`rank`、`receivedSeq` 時被忽略且回應正常；成功回應 `{accepted: true, view}` 的 view 含本組 `ownSubmissions`、不含任何 `rank`
-- [ ] T018 [P] [US2] 撰寫 `backend/tests/ws/test_submission_push.py`：Group1 兩名成員、Group2 一名、兩個老師連線；Group1 送出後 Group1 兩名成員都收到含題 1 `ownSubmissions` 的 `view_updated`（2 秒內），兩個老師都收到 `view_updated`；被拒絕的送出不產生任何推送（之後送 `ping` 下一則即 `pong`）
-- [ ] T019 [US2] 執行 T015–T018 確認紅燈
+- [x] T017 [P] [US2] 撰寫 `backend/tests/api/test_answers_api.py`：contracts/http-api.md 錯誤表每一列的狀態碼、`code`、訊息原文與額外欄位（`emptyCells`、`tooLongCells`、`expected`、`phase`；「第 1、3 格尚未填寫」的串接格式）；老師呼叫 → 403 `STUDENT_ONLY`；無 token → 401；**組別在準備中被移除後，以該組成員的舊 token 送出 → 401 `UNAUTHENTICATED`**（spec Edge Cases「非成員送出」）；**含中文題號**：以 `FakeSheetsGateway.from_rows` 建立題號為「第1題」「第2題」的題庫，`POST /api/answers` 本體 `{"questionNumber": "第1題", …}` 送出成功，回應 view 的 `ownSubmissions[0].questionNumber == "第1題"`（research R11）；本體夾帶 `clientTime`、`rank`、`receivedSeq` 時被忽略且回應正常；成功回應 `{accepted: true, view}` 的 view 含本組 `ownSubmissions`、不含任何 `rank`
+- [x] T018 [P] [US2] 撰寫 `backend/tests/ws/test_submission_push.py`：Group1 兩名成員、Group2 一名、兩個老師連線；Group1 送出後 Group1 兩名成員都收到含題 1 `ownSubmissions` 的 `view_updated`（2 秒內），兩個老師都收到 `view_updated`；被拒絕的送出不產生任何推送（之後送 `ping` 下一則即 `pong`）
+- [x] T019 [US2] 執行 T015–T018 確認紅燈
 
 ### Implementation
 
-- [ ] T020 [US2] 實作 `backend/app/services/submission_book.py`：`SubmissionBook`（`find`、`submissions_of`（依 rank）、`submissions_of_group`（依題目順序）、`add` 單一指派）與 `RankingService.assign(number) -> (received_seq, rank)`（`next_seq` 初始 1；rank = 該題已接受數 + 1；docstring 註明只能在持有 `activity_lock` 時呼叫）；`AppState` 新增 `submission_book`
-- [ ] T021 [US2] 實作 `backend/app/services/submission_service.py` 的 `SubmissionService.submit(member, number, texts)`：一次 `async with state.activity_lock` 內依 research R2 的 8 個步驟執行，步驟 1–7 之間不得有 `await`；不合格時拋 `SubmitRejection(code, empty_cells, too_long_cells)`；接受後呼叫 `answer_broadcaster.push_views(group_members_and_teachers(group))`（鎖內）
-- [ ] T022 [US2] 新增 `backend/app/api/routers/answers.py` 的 `POST /api/answers`（`require_student`；請求模型只有 `questionNumber: str`、`answers: list[str]`，`extra="ignore"`）、`backend/app/api/schemas.py` 的請求／回應模型，把 `SubmitRejection` 轉成 contracts 的錯誤格式；`ViewProjector` 學生 ANSWERING 加入本組 `ownSubmissions`（無 rank、無 submittedBy）；在 `backend/app/main.py` 掛載；執行 T015–T018 與全部既有測試至綠燈
+- [x] T020 [US2] 實作 `backend/app/services/submission_book.py`：`SubmissionBook`（`find`、`submissions_of`（依 rank）、`submissions_of_group`（依題目順序）、`add` 單一指派）與 `RankingService.assign(number) -> (received_seq, rank)`（`next_seq` 初始 1；rank = 該題已接受數 + 1；docstring 註明只能在持有 `activity_lock` 時呼叫）；`AppState` 新增 `submission_book`
+- [x] T021 [US2] 實作 `backend/app/services/submission_service.py` 的 `SubmissionService.submit(member, number, texts)`：一次 `async with state.activity_lock` 內依 research R2 的 8 個步驟執行，步驟 1–7 之間不得有 `await`；不合格時拋 `SubmitRejection(code, empty_cells, too_long_cells)`；接受後呼叫 `answer_broadcaster.push_views(group_members_and_teachers(group))`（鎖內）
+- [x] T022 [US2] 新增 `backend/app/api/routers/answers.py` 的 `POST /api/answers`（`require_student`；請求模型只有 `questionNumber: str`、`answers: list[str]`，`extra="ignore"`）、`backend/app/api/schemas.py` 的請求／回應模型，把 `SubmitRejection` 轉成 contracts 的錯誤格式；`ViewProjector` 學生 ANSWERING 加入本組 `ownSubmissions`（無 rank、無 submittedBy）；在 `backend/app/main.py` 掛載；執行 T015–T018 與全部既有測試至綠燈
 
 **Checkpoint**：US2 後端完成；並發測試 100 次重複皆通過。
 
@@ -119,11 +119,11 @@
 
 ### Tests（先寫，確認紅燈）
 
-- [ ] T023 [P] [US3] 在 `backend/tests/unit/test_view_projector.py` 新增**學生 × 階段**參數化矩陣（學生 × PREPARING、ANSWERING、ENDED；老師端與 RESULT_PUBLISHED 於 T038 擴充）：準備資料為 Group1、Group2、Group3 分別送出含 `SECRET-<組>-Q<題>` 標記的答案；對學生 view 的 JSON 斷言 contracts/view-projection.md「學生投影永遠不含」表的每一格（禁止的鍵名以遞迴掃描所有 dict 鍵，禁止的他組標記以字串搜尋）；ENDED 的學生 view **完全等於** `{"role","phase","group","awaitingConfirmation"}`；這三個階段的學生 view 都不含 `submittedBy`、`receivedSeq`
-- [ ] T024 [P] [US3] 撰寫 `backend/tests/api/test_view_isolation_http.py`：準備中、搶答中、已結束三個階段 × 三組學生，`GET /api/view` 的回應通過與 T023 相同的掃描；`POST /api/answers` 成功與失敗回應同樣通過掃描；學生呼叫 `POST /api/results/decisions` 與 `publish-result` 回 403（端點於 T036 實作前先標記 `xfail(strict=True)`，實作後移除）
-- [ ] T025 [P] [US3] 撰寫 `backend/tests/ws/test_view_isolation_ws.py`：Group1、Group2、Group3 各 1 名成員與 1 個老師連線；**Group2 送出時，Group1 與 Group3 的連線完全收不到訊息**（各自送 `ping` 後下一則必為 `pong`）；開啟搶答與結束搶答後每個學生收到的 `view_updated` 通過掃描；已結束的 `view_updated` 不含任何答案（只檢查學生連線；老師連線的內容於 T038 檢查）
-- [ ] T026 [P] [US3] 撰寫 `backend/tests/ws/test_view_isolation_reconnect.py`：準備中、搶答中、已結束三個階段各自讓學生斷線後以同一 token 重新 `auth`，以及以組別代碼重新加入的新成員，第一則 `snapshot.view` 通過掃描且等於同一 session 的 `GET /api/view`
-- [ ] T027 [US3] 執行 T023–T026 確認紅燈（或確認失敗原因），修正 `backend/app/services/view_projector.py` 直到全部綠燈（不得以修改測試掃描規則的方式通過）
+- [x] T023 [P] [US3] 在 `backend/tests/unit/test_view_projector.py` 新增**學生 × 階段**參數化矩陣（學生 × PREPARING、ANSWERING、ENDED；老師端與 RESULT_PUBLISHED 於 T038 擴充）：準備資料為 Group1、Group2、Group3 分別送出含 `SECRET-<組>-Q<題>` 標記的答案；對學生 view 的 JSON 斷言 contracts/view-projection.md「學生投影永遠不含」表的每一格（禁止的鍵名以遞迴掃描所有 dict 鍵，禁止的他組標記以字串搜尋）；ENDED 的學生 view **完全等於** `{"role","phase","group","awaitingConfirmation"}`；這三個階段的學生 view 都不含 `submittedBy`、`receivedSeq`
+- [x] T024 [P] [US3] 撰寫 `backend/tests/api/test_view_isolation_http.py`：準備中、搶答中、已結束三個階段 × 三組學生，`GET /api/view` 的回應通過與 T023 相同的掃描；`POST /api/answers` 成功與失敗回應同樣通過掃描；學生呼叫 `POST /api/results/decisions` 與 `publish-result` 回 403（端點於 T036 實作前先標記 `xfail(strict=True)`，實作後移除）
+- [x] T025 [P] [US3] 撰寫 `backend/tests/ws/test_view_isolation_ws.py`：Group1、Group2、Group3 各 1 名成員與 1 個老師連線；**Group2 送出時，Group1 與 Group3 的連線完全收不到訊息**（各自送 `ping` 後下一則必為 `pong`）；開啟搶答與結束搶答後每個學生收到的 `view_updated` 通過掃描；已結束的 `view_updated` 不含任何答案（只檢查學生連線；老師連線的內容於 T038 檢查）
+- [x] T026 [P] [US3] 撰寫 `backend/tests/ws/test_view_isolation_reconnect.py`：準備中、搶答中、已結束三個階段各自讓學生斷線後以同一 token 重新 `auth`，以及以組別代碼重新加入的新成員，第一則 `snapshot.view` 通過掃描且等於同一 session 的 `GET /api/view`
+- [x] T027 [US3] 執行 T023–T026 確認紅燈（或確認失敗原因），修正 `backend/app/services/view_projector.py` 直到全部綠燈（不得以修改測試掃描規則的方式通過）
 
 ## ✋ 檢查點 1（階段 1 結束）
 

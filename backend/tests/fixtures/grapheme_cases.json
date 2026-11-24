@@ -1,0 +1,32 @@
+[
+  { "name": "cjk_with_fullwidth_punctuation", "text": "中文，答案。", "expected": 6 },
+  { "name": "ascii_with_space", "text": "ABC def", "expected": 7 },
+  { "name": "single_emoji", "text": "👍", "expected": 1 },
+  { "name": "emoji_with_skin_tone", "text": "👍🏽", "expected": 1 },
+  { "name": "family_zwj_sequence_7_codepoints", "text": "👨‍👩‍👧‍👦", "expected": 1 },
+  { "name": "skin_tone_zwj_profession", "text": "👩🏽‍💻", "expected": 1 },
+  { "name": "tag_sequence_england_flag", "text": "🏴󠁧󠁢󠁥󠁮󠁧󠁿", "expected": 1 },
+  { "name": "keycap", "text": "1️⃣", "expected": 1 },
+  { "name": "symbol_with_variation_selector", "text": "❤️", "expected": 1 },
+  { "name": "combining_acute_accent", "text": "é", "expected": 1 },
+  { "name": "hangul_jamo_L_V_T", "text": "각", "expected": 1 },
+  { "name": "two_flags_four_regional_indicators", "text": "🇹🇼🇯🇵", "expected": 2 },
+  { "name": "lone_regional_indicator", "text": "🇹", "expected": 1 },
+  { "name": "crlf_counts_as_one", "text": "a\r\nb", "expected": 3 },
+  { "name": "fullwidth_space_is_one_char", "text": "　", "expected": 1 },
+  {
+    "name": "200_family_emoji_is_exactly_200",
+    "repeat": [ { "text": "👨‍👩‍👧‍👦", "count": 200 } ],
+    "expected": 200
+  },
+  {
+    "name": "199_cjk_plus_skin_tone_emoji_is_exactly_200",
+    "repeat": [ { "text": "中", "count": 199 }, { "text": "👍🏽", "count": 1 } ],
+    "expected": 200
+  },
+  {
+    "name": "201_cjk_is_201",
+    "repeat": [ { "text": "中", "count": 201 } ],
+    "expected": 201
+  }
+]

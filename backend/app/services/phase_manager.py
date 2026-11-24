@@ -47,4 +47,6 @@ class ActivityPhaseManager:
                 raise AppError.of("NO_QUESTIONS")
             notice = state.activity.transition_to(transition.target)
             await state.broadcaster.broadcast(notice)
+            # 先送既有的 phase_changed，再送各自的 view_updated（research R7、R10；仍在鎖內）
+            await state.answer_broadcaster.push_views(state.answer_broadcaster.all_sessions())
         return PhaseChangeResult(True, transition.target)

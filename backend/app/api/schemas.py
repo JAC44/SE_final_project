@@ -72,6 +72,25 @@ class GroupsResponse(CamelModel):
     kicked_members: int | None = None
 
 
+# ---- 子功能 3＋4：送出答案 ----
+
+
+class SubmitAnswersRequest(CamelModel):
+    """只讀題號與各格答案；其他欄位（時間、順位…）一律忽略（research R3）。"""
+
+    model_config = ConfigDict(alias_generator=to_camel, populate_by_name=True, extra="ignore")
+
+    question_number: str
+    answers: list[str]
+
+
+class SubmitAnswersResponse(BaseModel):
+    """view 由 ViewProjector 產生，原樣回傳（不經欄位轉換，避免丟失或改名）。"""
+
+    accepted: bool
+    view: dict
+
+
 # ---- 子功能 2：匯入題目 ----
 
 

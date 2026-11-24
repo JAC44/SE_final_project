@@ -5,7 +5,7 @@ from contextlib import asynccontextmanager
 from fastapi import FastAPI
 
 from app.api import ws
-from app.api.routers import activity, auth, groups, questions, students
+from app.api.routers import activity, answers, auth, groups, questions, students, view
 from app.errors import register_error_handlers
 from app.integrations.google_sheets import GoogleSheetsGateway
 from app.integrations.service_account import ServiceAccountConfig
@@ -48,6 +48,8 @@ def create_app() -> FastAPI:
     app.include_router(activity.router)
     app.include_router(groups.router)
     app.include_router(questions.router)
+    app.include_router(view.router)
+    app.include_router(answers.router)
     return app
 
 

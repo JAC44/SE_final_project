@@ -3,7 +3,7 @@ import asyncio
 from fastapi import Request
 
 from app.domain.activity import Activity
-from app.services.broadcaster import PhaseBroadcaster
+from app.services.broadcaster import AnswerBroadcaster, PhaseBroadcaster
 from app.integrations.google_sheets import GoogleSheetsGateway
 from app.integrations.service_account import PROBLEM_NOT_SET, ServiceAccountConfig
 from app.integrations.sheets_gateway import SheetsGateway
@@ -14,6 +14,9 @@ from app.services.teacher_auth import TeacherAuthService
 from app.services.question_bank import QuestionBank
 from app.services.question_count import QuestionCountProvider
 from app.services.session_registry import SessionRegistry
+from app.services.submission_book import SubmissionBook
+from app.services.submission_service import SubmissionService
+from app.services.view_projector import ViewProjector
 
 
 class AppState:
@@ -27,6 +30,10 @@ class AppState:
         self.session_registry = SessionRegistry()
         self.group_registry = GroupRegistry(self)
         self.broadcaster = PhaseBroadcaster(self)
+        self.view_projector = ViewProjector(self)
+        self.answer_broadcaster = AnswerBroadcaster(self)
+        self.submission_book = SubmissionBook(self._question_numbers)
+        self.submission_service = SubmissionService(self)
         self.question_bank = QuestionBank()
         self.question_count_provider: QuestionCountProvider = self.question_bank
         self.activity_lock = asyncio.Lock()
@@ -36,6 +43,12 @@ class AppState:
             gateway = GoogleSheetsGateway(ServiceAccountConfig(False, problem=PROBLEM_NOT_SET))
             key_problem = key_problem or PROBLEM_NOT_SET
         self.import_service = GuidedNotesImportService(self, gateway, key_problem)
+
+
+    def _question_numbers(self) -> list[str]:
+        """目前題庫的題號（顯示寫法），依題目順序；沒有題庫為空清單。"""
+        imported = self.question_bank.current()
+        return [q.number for q in imported.questions] if imported is not None else []
 
 
 def get_state(request: Request) -> AppState:

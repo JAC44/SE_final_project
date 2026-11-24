@@ -73,3 +73,38 @@ class PhaseBroadcaster:
                 pass
 
         await asyncio.gather(*(one(m) for m in members))
+
+
+class AnswerBroadcaster:
+    """推送 ``view_updated``（research R7、R10）。
+
+    每個對象各自 ``project()`` 後送出完整 view（不是增量）。只推送給受影響的連線：
+    階段變更 → 全部；送出被接受 → 送出組成員＋全部老師；判定變更 → 全部老師。
+    必須在持有 activity_lock 時呼叫，推送順序才會與狀態變更順序一致。
+    """
+
+    def __init__(self, state: "AppState"):
+        self.state = state
+
+    def all_sessions(self) -> list[ClientSession]:
+        return self.state.session_registry.connected_sessions()
+
+    def teachers(self) -> list[ClientSession]:
+        return [
+            s for s in self.state.session_registry.teacher_sessions() if s.websocket is not None
+        ]
+
+    def group_members_and_teachers(self, group: str) -> list[ClientSession]:
+        members = [
+            s
+            for s in self.state.session_registry.connected_sessions()
+            if isinstance(s, StudentMember) and s.group_code == group
+        ]
+        return [*members, *self.teachers()]
+
+    async def push_views(self, targets: list[ClientSession]) -> None:
+        async def one(session: ClientSession) -> None:
+            message = {"type": "view_updated", "view": self.state.view_projector.project(session)}
+            await self.state.broadcaster._send(session, message)
+
+        await asyncio.gather(*(one(s) for s in targets))

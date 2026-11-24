@@ -1,6 +1,6 @@
 from fastapi import Depends, Request
 
-from app.domain.session import ClientSession, TeacherSession
+from app.domain.session import ClientSession, StudentMember, TeacherSession
 from app.errors import AppError
 from app.state import AppState, get_state
 
@@ -30,3 +30,10 @@ def require_teacher(
     if not state.session_registry.is_teacher(session.session_id):
         raise AppError.of("FORBIDDEN")
     return session  # type: ignore[return-value]
+
+
+def require_student(session: ClientSession = Depends(get_current_session)) -> StudentMember:
+    """學生身分的檢查點：老師呼叫送出答案回 STUDENT_ONLY（子功能 3＋4）。"""
+    if not isinstance(session, StudentMember):
+        raise AppError.of("STUDENT_ONLY")
+    return session  # 老師與其他身分一律 STUDENT_ONLY

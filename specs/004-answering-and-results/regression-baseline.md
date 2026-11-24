@@ -1,0 +1,91 @@
+# 回歸基準（T001）
+
+在分支 `004-answering-and-results`、**尚未修改任何程式或測試**時建立（HEAD `3e8a61b`，工作目錄乾淨）。T055 以此比對：
+既有測試數量不得減少，新增的測試另計。本文件不記錄任何金鑰或環境變數值。
+
+## 基準結果
+
+| 項目 | 指令 | 結果 |
+|------|------|------|
+| 後端測試 | `cd backend; uv run pytest -q` | **421 passed** |
+| 前端測試 | `cd frontend; npm test` | **91 passed**（11 個測試檔） |
+| 前端建置 | `cd frontend; npm run build` | 通過（含 `tsc` 型別檢查） |
+
+## 基準：各測試檔的測試數量
+
+後端（33 個檔，共 421）：
+
+| 測試檔 | 數量 | 測試檔 | 數量 |
+|--------|------|--------|------|
+| `tests/api/test_activity.py` | 7 | `tests/unit/test_phase.py` | 7 |
+| `tests/api/test_auth.py` | 8 | `tests/unit/test_phase_manager.py` | 6 |
+| `tests/api/test_groups.py` | 7 | `tests/unit/test_question_descriptions.py` | 71 |
+| `tests/api/test_import_errors.py` | 22 | `tests/unit/test_question_descriptions_performance.py` | 1 |
+| `tests/api/test_key_not_configured.py` | 18 | `tests/unit/test_question_summary_descriptions.py` | 6 |
+| `tests/api/test_no_cookies.py` | 2 | `tests/unit/test_service_account.py` | 13 |
+| `tests/api/test_no_secrets_leak.py` | 3 | `tests/unit/test_session_registry.py` | 6 |
+| `tests/api/test_question_descriptions_api.py` | 5 | `tests/unit/test_spreadsheet_model.py` | 52 |
+| `tests/api/test_questions_api.py` | 9 | `tests/ws/test_kicked.py` | 2 |
+| `tests/api/test_students_join.py` | 9 | `tests/ws/test_phase_broadcast.py` | 2 |
+| `tests/unit/test_activity_lock_race.py` | 3 | `tests/ws/test_question_descriptions_ws.py` | 3 |
+| `tests/unit/test_google_sheets_errors.py` | 27 | `tests/ws/test_questions_updated.py` | 3 |
+| `tests/unit/test_group.py` | 4 | `tests/ws/test_student_channel.py` | 5 |
+| `tests/unit/test_group_registry.py` | 12 | `tests/ws/test_teacher_snapshot.py` | 1 |
+| `tests/unit/test_guided_notes_parser.py` | 80 | `tests/ws/test_ws_channel.py` | 5 |
+| `tests/unit/test_import_in_progress_flag.py` | 7 | `tests/unit/test_import_service.py` | 5 |
+| `tests/unit/test_import_vs_open_answering_race.py` | 10 | | |
+
+前端（11 個檔，共 91）：
+
+| 測試檔 | 數量 |
+|--------|------|
+| `src/features/question-import/QuestionImportPanel.test.tsx` | 35 |
+| `src/features/question-import/QuestionDescriptions.test.tsx` | 19 |
+| `src/features/teacher-console/GroupPanel.test.tsx` | 10 |
+| `src/sync/PhaseSyncClient.test.ts` | 8 |
+| `src/features/teacher-console/PhaseControls.test.tsx` | 5 |
+| `src/features/student-join/StudentJoinPage.test.tsx` | 3 |
+| `src/test/noBrowserStorage.test.tsx` | 3 |
+| `src/features/question-import/noUnsafeHtml.test.ts` | 2 |
+| `src/features/student-activity/StudentActivityPage.test.tsx` | 2 |
+| `src/features/teacher-auth/TeacherLoginPage.test.tsx` | 2 |
+| `src/session/kicked.test.tsx` | 2 |
+
+## E1–E5 修訂前紀錄（供 T055 逐一比對）
+
+| # | 檔案 | 原本的測試名稱 | 原斷言摘要 |
+|---|------|----------------|------------|
+| E1 | `backend/tests/api/test_activity.py` | `test_no_publish_result_endpoint` | 老師呼叫 `POST /api/activity/phase/publish-result` → `status_code == 404` |
+| E2 | `backend/tests/ws/test_student_channel.py` | `test_student_snapshot_has_no_other_groups` | `ws.receive_json() == {"type": "snapshot", "role": "student", "phase": "PREPARING", "group": "Group4"}` |
+| E3 | `backend/tests/ws/test_ws_channel.py` | `test_ping_pong_and_snapshot` | `snap == {"type": "snapshot", "role": "student", "phase": "PREPARING", "group": "Group2"}`，之後 `ping` → `{"type": "pong"}` |
+| E4 | `backend/tests/ws/test_questions_updated.py` | `test_teacher_snapshot_is_unchanged_by_questions` | `set(snap) == {"type", "role", "phase", "groups"}` |
+| E5 | `backend/tests/ws/test_phase_broadcast.py` | `test_broadcast_to_all_within_2_seconds` | 開啟搶答後每個連線讀 1 則 `phase_changed`（`phase == "ANSWERING"`，2 秒內）；結束搶答後每個連線讀 1 則，`["phase"] == "ENDED"` |
+
+## 紅燈紀錄
+
+每一組都在**尚未實作功能**時第一次執行。為了讓失敗原因是「功能未實作」而不是匯入錯誤，第一次執行若出現
+`ModuleNotFoundError`，就先建立只含簽名、內容是 `raise NotImplementedError("T0xx")` 的暫時樁（實作時整份取代），再重跑記錄。
+
+| 任務 | 測試群組 | 第一次執行（暫時樁之後）的結果 | 失敗原因 |
+|------|----------|--------------------------------|----------|
+| T005 | `test_text_length.py`、`test_answer_domain.py` | 45 failed、2 passed。（建立暫時樁之前：2 個檔案 `ModuleNotFoundError: app.domain.answer` 收集失敗） | `NotImplementedError: T006` ×25、`NotImplementedError: T007` ×14、`DID NOT RAISE FrozenInstanceError` ×3、`assert 0 == 200`（`MAX_ANSWER_LENGTH`）、`DecisionKind` 缺 `NO_CORRECT`；2 個通過的是「案例檔涵蓋契約」與「欄位順序」守門測試 |
+| T011 | `test_view_projector.py`（US1 部分） | 14 failed | 全部 `NotImplementedError: T012` |
+| T011 | `test_question_release.py` | 5 failed | 3 個「3.0 秒內沒有收到 WebSocket 訊息」（沒有 `view_updated`）、`KeyError: 'view'`（snapshot 沒有 view）、`GET /api/view` 回 404 |
+| T011 | E2 `test_student_snapshot_has_no_other_groups`、E3 `test_ping_pong_and_snapshot`、E4 `test_teacher_snapshot_is_unchanged_by_questions` | 各 1 failed | `==` 比對：右側多了 `view`（snapshot 尚無 view） |
+| T011 | E5 `test_broadcast_to_all_within_2_seconds` | **卡住**（以 shell `timeout 40` 終止，exit 124） | 第一則 `phase_changed` 之後等不到 `view_updated`。這是既有測試，只能用原本的 `receive_json()`（不加逾時），所以紅燈表現為卡住而非斷言失敗 |
+| T019 | `test_submission_service.py` | 28 failed、1 passed | `NotImplementedError: T021`；通過的是「服務介面沒有時間或順位參數」守門測試 |
+| T019 | `test_submission_concurrency.py` | 9 failed、1 passed | `NotImplementedError: T021`（各案例的 `gather` 結果也是 NotImplementedError）；通過的是介面守門測試 |
+| T019 | `test_answers_api.py` | 25 failed | 全部 `404 Not Found`（`POST /api/answers` 路由不存在） |
+| T019 | `test_submission_push.py` | 4 failed | `POST /api/answers` 回 404 |
+| T027 | `test_view_projector.py` 學生 × 階段矩陣、`test_view_isolation_http.py`、`test_view_isolation_ws.py`、`test_view_isolation_reconnect.py` | **沒有紅燈**：62 passed、2 xfailed（strict） | 見下方說明 |
+
+**T027 沒有紅燈的原因**：`ViewProjector` 在 T012、T022 就以白名單方式實作，隔離行為在這些測試寫好之前已經成立，所以新增的隔離測試一開始就是綠燈。
+為了證明它們真的會抓到外洩，改以突變檢查 (d)（`ViewProjector` 在搶答中對學生多回傳他組作答）驗證：17 個測試轉紅，涵蓋單元、HTTP、WebSocket 重連、WebSocket 推送四條通道。
+兩個 `xfail(strict=True)`（學生呼叫 `POST /api/results/decisions`、`publish-result`）依 T024 的規定留到 T036 才移除。
+
+## 階段 1 完成後的結果（T001–T027）
+
+| 項目 | 基準 | 階段 1 完成後 |
+|------|------|----------------|
+| 後端測試 | 421 passed | **603 passed、2 xfailed** |
+| 既有測試的修訂 | — | 只有 E2、E3、E4、E5 四個檔案；E1 未動，`test_no_publish_result_endpoint` 仍通過（`publish-result` 仍是 404） |
