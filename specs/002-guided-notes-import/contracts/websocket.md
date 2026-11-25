@@ -12,6 +12,7 @@
 
 - 學生連線**不會**收到此訊息，學生的 `snapshot` 也不含任何題目資訊。
 - **[由 003 修訂](../003-question-descriptions/contracts/changes-to-002.md)**：`summary` 依新版 `ImportSummary` 含各作答格的題目敘述（`answerCellDetails`）與敘述欄（`descriptionColumn`）；接收對象仍只有老師，學生不會收到任何敘述。
+- **[由 005 修訂](../../005-export-and-restart/contracts/websocket.md)（D6）**：老師重新開始時送 `{ "type": "questions_updated", "summary": null }`（只送老師），表示題庫已清空；前端收到 `null` 須清空 `questions` 狀態。
 - 匯入失敗時不送出（題庫未改變）。
 - 老師 `snapshot` 不變；新開的老師分頁以 `GET /api/questions/import-status` 取得目前題庫。
 

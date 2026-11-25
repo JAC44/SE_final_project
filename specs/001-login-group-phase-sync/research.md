@@ -60,7 +60,7 @@
   - `end_answering`：搶答中 → 已結束，無 guard。
   - `publish_result`：已結束 → 結果已公布（轉換已定義，但 HTTP 端點由子功能 4 提供）。
   後續子功能可加入 guard（例如子功能 4 要求「每題都已確認」），不需修改既有程式。
-  「結果已公布」沒有任何出邊，為終止階段（FR-013）。
+  「結果已公布」沒有任何出邊，為終止階段（FR-013）。**[由 005 修訂](../005-export-and-restart/data-model.md)（D3）**：轉換表新增 `restart_from_ended`、`restart_from_published`，共 5 組轉換。
 - **Rationale**: 符合類別圖 `ActivityPhase.canTransitionTo()` 與 `ActivityPhaseManager` 的分工，
   並滿足使用者「留意階段狀態機未來可能擴充」的要求。
 - **Alternatives considered**: 以 if/else 寫死於各方法（新增 guard 需要改多處）；引入第三方狀態機套件（規模過小，不划算）。

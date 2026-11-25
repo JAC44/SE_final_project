@@ -9,7 +9,7 @@
 |------|------|
 | 請求 | 一次 `spreadsheets.values.batchUpdate`；`valueInputOption = "RAW"`；每格一個 `ValueRange`：`range = "'工作表'!A1"`（工作表名稱內的 `'` 重複）、`values = [[text]]` |
 | 成功 | 回傳 `None`；全部儲存格已寫入 |
-| HTTP 錯誤回應 | 視為未寫入任何儲存格；轉為 `ImportError`：404 → `SPREADSHEET_NOT_FOUND`；403（無權限）→ `NO_ACCESS`；403（只有檢視）→ `EDIT_PERMISSION_REQUIRED`；429、5xx → `SHEETS_UNAVAILABLE` |
+| HTTP 錯誤回應 | 視為未寫入任何儲存格；轉為 `ImportError`：404 → `SPREADSHEET_NOT_FOUND`；403 且 Google `status == PERMISSION_DENIED`（寫入前剛成功讀過，視為只有檢視）→ `EDIT_PERMISSION_REQUIRED`；其他 403 → `NO_ACCESS`；429、5xx → `SHEETS_UNAVAILABLE`（規則見 http-api.md「Google 403 的對應規則」；**Google 實際行為須由人工驗證確認**） |
 | 連線類例外（逾時、連線中斷、DNS） | 拋出 `WriteOutcomeUnknown`（請求可能已送達，結果不明） |
 | 金鑰未設定 | `KEY_NOT_CONFIGURED`（不送出請求） |
 | 逾時 | 沿用每個 HTTP 請求 15 秒；不自動重試 |

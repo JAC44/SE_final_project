@@ -18,11 +18,13 @@ package "子功能 1、2、3＋4（沿用）" #F5F5F5 {
   }
   class ActivityPhaseManager <<活動階段管理>> {
     +currentPhase(): ActivityPhase
+    +requireRestartable(): void（新增：準備中、搶答中 → RESTART_NOT_ALLOWED；呼叫者須已持鎖）
     +restartTransition(): PhaseChangeNotice（新增：已結束／結果已公布 → 準備中；呼叫者須已持鎖）
   }
   class AppState <<活動狀態儲存>> {
     +activityLock: asyncio.Lock
     +exportState: ActivityExportState（新增）
+    +exportClock: () -> DateTime（新增：匯出檔名與 csvExportedAt 的時鐘，測試可注入）
   }
   class GroupRegistry <<組別管理>> {
     （不變：重新開始不修改組別清單與名稱）
@@ -58,7 +60,7 @@ package "子功能 1、2、3＋4（沿用）" #F5F5F5 {
     +writeValues(ref, writes: List<CellWrite>): void（新增：batchUpdate、RAW）
   }
   class ViewProjector <<唯一投影>> {
-    +project(session): View（老師 RESULT_PUBLISHED 新增 export 區塊）
+    +project(session): View（老師 RESULT_PUBLISHED 有匯出或寫回紀錄、或寫回進行中時才含 export 區塊）
   }
   class SubmissionBook <<提交紀錄>> {
     +submissionsOf(number): List<Submission>
@@ -70,6 +72,7 @@ package "子功能 1、2、3＋4（沿用）" #F5F5F5 {
   }
   class ResultConfirmationService <<結果確認服務>> {
     +confirmedResults(): List<ConfirmedResult>
+    +exportSnapshot(): (題號, 各題提交, 各題判定)（新增：CSV 用的快照，須已持鎖；階段由呼叫端檢查）
   }
   class GuidedNotesImportService <<匯入服務>> {
     +importInProgress(): bool
@@ -84,12 +87,19 @@ note bottom of ActivityPhaseManager
 end note
 
 ' ===== CSV 匯出 =====
-class CsvExporter <<CSV 匯出器（csv_export 純函式）>> {
-  +export(): ExportFile
-  -buildRows(results, questions, submissions): List<ExportRow>
-  -guardFormula(value: String): String（只在 CSV 路徑）
-  -toCsvBytes(rows): bytes
-  -filename(now): (中文檔名, 英數備援檔名)
+class CsvExporter <<CSV 匯出器（services/csv_export.py 模組純函式，不是有狀態的類別）>> {
+  +buildRows(numbers, submissions, decisions): List<ExportRow>
+  +guardFormula(value: String): String（只在 CSV 路徑）
+  +toCsvBytes(rows): bytes
+  +filename(now): (中文檔名, 英數備援檔名)
+  +contentDisposition(now): String
+}
+
+class ExportRouter <<匯出端點（api/routers/export.py）>> {
+  +exportCsv(): Response（持鎖取快照並記錄 csvExportedAt，鎖外組檔，推送老師 view）
+  +writebackPlan(): 計畫 JSON（含 readError）
+  +writeback(): WritebackResult
+  +writebackStatus(): 狀態 JSON
 }
 
 note right of CsvExporter
@@ -102,8 +112,8 @@ note right of CsvExporter
   → 前置單引號（無數字例外；先防注入、再引號）。
   檔名 搶答結果_YYYYMMDD-HHmmss.csv（filename* UTF-8），
   備援 quiz-results_YYYYMMDD-HHmmss.csv（filename）。
-  鎖內取確認結果快照並記錄 csvExportedAt（取得快照時記錄），
-  鎖外組檔；可與寫回並行。
+  ExportRouter 在 activityLock 內確認階段、呼叫 exportSnapshot 取快照、
+  以 exportClock 記錄 csvExportedAt（取得快照時記錄），鎖外才呼叫上列純函式組檔；可與寫回並行。
   不含試算表 ID、金鑰、連線身分、題目敘述
 end note
 
@@ -117,16 +127,25 @@ class ExportRow <<CSV 列>> {
   +questionDecision: String（本題判定：勝出組代碼或「無人答對」）
 }
 
-class ExportFile <<匯出檔>> {
-  +filename: String（含匯出日期時間，不含試算表 ID）
-  +content: bytes（UTF-8 BOM 開頭）
-}
-
 ' ===== 寫回 =====
 class WritebackService <<寫回服務>> {
-  +preparePlan(): WritebackPlan
+  +preparePlan(): PlanOutcome
   +execute(): WritebackResult
-  -verifyLayout(snapshot): List<LayoutMismatch>
+  -prepareLocked(): Prepared（須已持鎖：階段檢查並建立不可變計畫）
+}
+
+class VerifyLayout <<模組函式 verify_layout（services/writeback.py，不是 WritebackService 的方法）>> {
+  +verifyLayout(imported: GuidedNotesImport, snapshot): List<LayoutMismatch>
+}
+
+class PlanOutcome <<計畫與讀取結果>> {
+  +plan: WritebackPlan
+  +readError: ReadError [0..1]
+}
+
+class ReadError <<讀取目前內容失敗（仍可顯示計畫）>> {
+  +code: String
+  +message: String
 }
 
 note right of WritebackService
@@ -149,7 +168,10 @@ class WritebackPlan <<寫回計畫>> {
   +spreadsheetTitle: String
   +cells: List<WritebackCell>
   +skippedQuestions: List<String>（無人答對，不寫入）
+  +questionCount: int
+  +cellCount: int
   +overwriteCount: int
+  +lastWrittenAt: DateTime [0..1]（本場上一次成功寫回的時間）
 }
 
 class WritebackCell <<將寫入的作答格>> {
@@ -233,35 +255,43 @@ class ActivityExportState <<本場匯出狀態>> {
 
 ' ===== 重新開始 =====
 class RestartService <<重新開始服務>> {
-  +restart(): void
+  +restart(): PhaseChangeResult
 }
 
 note right of RestartService
   只在「已結束」「結果已公布」；準備中、搶答中拒絕
   （只有搶答結束後才能重新開始）；匯入或寫回進行中則拒絕。
-  在 activityLock 內一次完成：
+  在 activityLock 內一次完成，順序為：
+  requireRestartable() 階段檢查 → 匯入或寫回進行中檢查 →
   清除題目與匯入來源（QuestionBank）、作答與順位（SubmissionBook）、
   判定與標記（ResultDecisionBook）、匯出紀錄（ActivityExportState）
-  → 階段回到「準備中」→ 推送階段變更與新 view 給所有老師與學生。
+  → restartTransition() 階段回到「準備中」→
+  推送 phase_changed（全部）→ questions_updated(null)（老師）→ view_updated（全部）。
   保留：組別清單與名稱、老師登入；
   學生維持在原組別、不被踢出，身分與 token 持續有效
   （已與 OpenSpec 組對齊）
 end note
 
-CsvExporter ..> ResultConfirmationService : confirmedResults()
-CsvExporter ..> SubmissionBook : 各組答案與順位
-CsvExporter ..> QuestionBank : 題目順序與作答格數
-CsvExporter ..> ActivityPhaseManager : 確認「結果已公布」
+ExportRouter ..> ResultConfirmationService : exportSnapshot()（持鎖取快照）
+ExportRouter ..> ActivityPhaseManager : 確認「結果已公布」
+ExportRouter ..> CsvExporter : 鎖外組檔
+ExportRouter ..> WritebackService : 寫回計畫、寫回
+ExportRouter --> ActivityExportState : 記錄 csvExportedAt
+ExportRouter --> AppState : 短暫取得 activityLock；exportClock
+ExportRouter --> ViewProjector : 匯出後推送老師 view
 CsvExporter ..> ExportRow : 建立
-CsvExporter ..> ExportFile : 產生
-CsvExporter --> ActivityExportState : 記錄 csvExportedAt
-CsvExporter --> AppState : 短暫取得 activityLock（取確認結果快照）
+ResultConfirmationService ..> SubmissionBook : 各組答案與順位
+ResultConfirmationService ..> QuestionBank : 題目順序
 
 WritebackService --> AppState : 開始與結束時短暫取得 activityLock
 WritebackService ..> ResultConfirmationService : 勝出答案
 WritebackService ..> QuestionBank : 作答格位置與匯入時版面
 WritebackService --> SheetsGateway : 重讀／確認權限／寫入
-WritebackService ..> GuidedNotesParser : 重新辨識版面
+WritebackService ..> VerifyLayout : 第二段寫入前比對版面
+VerifyLayout ..> GuidedNotesParser : 重新辨識版面
+WritebackService ..> PlanOutcome : 建立
+PlanOutcome --> WritebackPlan
+PlanOutcome --> ReadError
 WritebackService ..> WritebackPlan : 建立
 WritebackPlan "1" *-- "*" WritebackCell
 WritebackService ..> CellWrite : 建立
@@ -283,7 +313,7 @@ RestartService --> ResultDecisionBook : clear()
 RestartService --> ActivityExportState : clear()
 RestartService ..> SessionRegistry : 不修改（學生留在原組別，身分有效）
 RestartService ..> GroupRegistry : 不修改（保留組別設定）
-RestartService --> ActivityPhaseManager : restartTransition()（已結束／結果已公布 → 準備中）
+RestartService --> ActivityPhaseManager : requireRestartable()、\nrestartTransition()（已結束／結果已公布 → 準備中）
 RestartService --> PhaseBroadcaster : phase_changed（全部）→\nquestions_updated(null)（老師）
 RestartService --> ViewProjector : view_updated（全部；學生為準備中）
 RestartService ..> ExportErrorCode : RESTART_NOT_ALLOWED／RESTART_BLOCKED

@@ -116,7 +116,7 @@
 | `TRANSITIONS`（`domain/phase.py`） | 新增 `restart_from_ended`、`restart_from_published` |
 | `ActivityPhaseManager` | 新增 `restart_transition()`，由 `RestartService` 在鎖內呼叫的轉換邏輯（不另外取鎖；無對應轉換 → `RESTART_NOT_ALLOWED`） |
 | `SheetsGateway` Protocol | 新增 `write_values(ref, writes)`；`FakeSheetsGateway` 同步擴充（research R5） |
-| `ViewProjector` | 老師 RESULT_PUBLISHED view 新增 `export` 區塊（contracts/websocket.md） |
+| `ViewProjector` | 老師 RESULT_PUBLISHED view 在**有匯出或寫回紀錄、或寫回進行中**時才新增 `export` 區塊；三者皆無時省略該鍵，缺少視為預設值（`csvExportedAt = null`、`writeback = {inProgress: false, last: null}`）（contracts/websocket.md） |
 | `PhaseBroadcaster` | 新增 `broadcast_questions_cleared()`：送老師 `questions_updated` 且 `summary: null` |
 
 **不變**：`GroupRegistry`（組別清單與名稱）、`SessionRegistry`（老師與學生身分、token、所屬組別、連線）。

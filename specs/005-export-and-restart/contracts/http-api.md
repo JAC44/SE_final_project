@@ -86,6 +86,20 @@ Cache-Control: no-store
 
 訊息不含金鑰內容、金鑰路徑、試算表 ID 或 Google 原始錯誤；`serviceAccountEmail` 只在 `NO_ACCESS`、`EDIT_PERMISSION_REQUIRED` 提供。
 
+### Google 403 的對應規則（寫入時；實作於 `google_sheets.py::_map_write_http_error`）
+
+寫回在寫入前**才剛成功讀過這份試算表**（`ensure_editable`、`fetch_snapshot`），所以寫入階段的 403 代表「讀得到、寫不了」：
+
+| Google 回應 | 對應 |
+|-------------|------|
+| 403 且 `error.status == "PERMISSION_DENIED"` | `EDIT_PERMISSION_REQUIRED`（視為只有檢視權限） |
+| 其他 403（且不是 API 未啟用、不是限流） | `NO_ACCESS` |
+| 403 且原因為 API 未啟用 | `SHEETS_UNAVAILABLE`（附啟用提示） |
+| 404 | `SPREADSHEET_NOT_FOUND` |
+| 429、5xx、其餘 | `SHEETS_UNAVAILABLE` |
+
+> ⚠️ **此對應是依「寫回前剛成功讀過」推定的規則，Google 實際回應的 `error.status` 必須由人工驗證確認**（manual-verification.md／quickstart.md 的 M10 與 M17：把服務帳戶改為檢視者後寫回，須顯示「需要編輯權限」、未寫入任何格子）。若實測不符，以實測為準並修訂本表與 `google_sheets.py`。
+
 ## `GET /api/writeback/status`
 
 - 200：`{ "inProgress": false, "last": <WritebackResult 或 null>, "csvExportedAt": "…或 null" }`（任何階段皆可查詢；重新開始後為初始值）。
@@ -103,5 +117,5 @@ Cache-Control: no-store
 | 端點 | 變更 |
 |------|------|
 | `GET /api/questions/import-status` | 重新開始後 `current` 為 `null`（題庫已清空） |
-| `GET /api/view` | 老師 RESULT_PUBLISHED view 新增 `export` 區塊；重新開始後依新階段投影 |
+| `GET /api/view` | 老師 RESULT_PUBLISHED view 在**有匯出或寫回紀錄、或寫回進行中**時才含 `export` 區塊（缺少視為預設值，見 websocket.md）；重新開始後依新階段投影 |
 | 其餘 | 不變；學生 token 在重新開始後仍有效 |

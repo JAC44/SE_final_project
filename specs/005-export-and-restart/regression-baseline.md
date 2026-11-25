@@ -115,6 +115,23 @@ CSV 與寫回服務先建立只含 `raise NotImplementedError("T018"／"T028")` 
 **一開始就綠燈的測試**：T030 的 3 個 CSV 測試（原因：CSV 已在 T018、T019 實作）、`test_fake_sheets_gateway_write.py` 的預設行為守門測試、各 API 與 WebSocket 檔裡的「學生沒有 export」守門測試。
 這些由突變檢查證明有效：`test_csv_export.py` 與 `test_export_api.py` 對 CSV 的 7 個防注入開頭字元各自轉紅；學生沒有 `export` 的守門測試則靠 `ViewProjector` 本身只對老師 view 加區塊（學生 view 的程式碼沒有任何改動）。
 
+## 階段 3 完成後的結果（T032–T048；T047 人工驗證尚未執行）
+
+| 項目 | 基準 | 階段 3 完成後 |
+|------|------|----------------|
+| 後端測試 | 722 passed | **1003 passed**（與階段 2 相同；階段 3 未改後端程式） |
+| 前端測試 | 195 passed（21 檔） | **267 passed（30 檔）**，新增 72 個、9 個新檔，既有前端測試一行未改 |
+| 前端建置 | 通過 | 通過（`tsc` ＋ `vite build`） |
+| 後端被修改的既有測試檔 | — | 只有 `test_phase.py`（T1、T2）與測試替身 `fake_sheets_gateway.py`（參數只增不改） |
+
+前端新增測試檔：`questionsCleared.test.ts`、`RestartButton.test.tsx`、`StudentAfterRestart.test.tsx`、`downloadFilename.test.ts`、`ExportCsvButton.test.tsx`、`WritebackPanel.test.tsx`、
+`noUnsafeHtmlExport.test.ts`、`studentNoExport.test.tsx`、`ResultsExportPanel.test.tsx`；共用工具 `src/test/exportFixtures.ts`。
+
+階段 3 紅燈：6 個新測試檔因元件模組不存在而失敗（匯入錯誤，這是前端「先寫測試」的自然紅燈）；
+`questionsCleared`（2）、`StudentAfterRestart`（3）、`studentNoExport`（5）一開始就綠燈，原因是既有執行期行為已符合，改以突變 (r)、(x)、(u) 證明測得到。
+
+依賴 `FakeSheetsGateway` 的既有後端測試檔，每檔測試數量與 T001 基準相同（`--collect-only` 逐檔比對）。
+
 ## 階段 2 完成後的結果（T015–T031）
 
 | 項目 | 階段 1 | 階段 2 完成後 |

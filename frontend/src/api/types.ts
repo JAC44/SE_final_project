@@ -122,6 +122,57 @@ export type StudentView =
   | { role: "student"; phase: "ENDED"; group: string; awaitingConfirmation: true }
   | { role: "student"; phase: "RESULT_PUBLISHED"; group: string; results: ResultView[] };
 
+/** 子功能 5：寫回結果（contracts/http-api.md 的 WritebackResult）。 */
+export type WritebackStatus = "SUCCEEDED" | "FAILED" | "INTERRUPTED";
+
+export interface LayoutMismatchView {
+  questionNumber: string;
+  reason: string;
+}
+
+export interface WritebackResult {
+  finishedAt: string;
+  status: WritebackStatus;
+  questionCount: number;
+  cellCount: number;
+  /** 工作表!儲存格 */
+  writtenCells: string[];
+  unwrittenCells: string[];
+  errorCode: string | null;
+  message: string | null;
+  /** 只在 EDIT_PERMISSION_REQUIRED、NO_ACCESS 時有值 */
+  serviceAccountEmail: string | null;
+  mismatches: LayoutMismatchView[];
+}
+
+export interface WritebackPlanCell {
+  questionNumber: string;
+  cellIndex: number;
+  location: string;
+  answer: string;
+  currentText: string | null;
+}
+
+export interface WritebackPlan {
+  spreadsheetTitle: string;
+  questionCount: number;
+  cellCount: number;
+  overwriteCount: number;
+  lastWrittenAt: string | null;
+  cells: WritebackPlanCell[];
+  skippedQuestions: string[];
+  readError: { code: string; message: string } | null;
+}
+
+/**
+ * 老師 view 的 export 區塊：只在「結果已公布」且有匯出或寫回紀錄（或寫回進行中）時才存在。
+ * 缺少視為預設值（csvExportedAt = null、writeback = { inProgress: false, last: null }）。
+ */
+export interface ExportBlock {
+  csvExportedAt: string | null;
+  writeback: { inProgress: boolean; last: WritebackResult | null };
+}
+
 export type TeacherView =
   | { role: "teacher"; phase: "PREPARING" }
   | { role: "teacher"; phase: "ANSWERING"; groups: string[]; board: BoardEntry[] }
@@ -138,6 +189,7 @@ export type TeacherView =
       groups: string[];
       board: BoardEntry[];
       results: ResultView[];
+      export?: ExportBlock;
     };
 
 export type View = StudentView | TeacherView;
@@ -153,7 +205,8 @@ export type ServerMessage =
   | { type: "view_updated"; view: View }
   | { type: "phase_changed"; phase: Phase; changedAt: string }
   | { type: "groups_updated"; groups: GroupSummary[] }
-  | { type: "questions_updated"; summary: ImportSummary }
+  // summary 為 null：老師重新開始，題庫已清空（由 005 修訂子功能 2 契約）
+  | { type: "questions_updated"; summary: ImportSummary | null }
   | {
       type: "kicked";
       reason: "GROUP_REMOVED" | "GROUP_RENAMED";

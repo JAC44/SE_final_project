@@ -2,7 +2,11 @@
 
 沿用 `/ws` 通道與子功能 3＋4 的 `snapshot.view`、`view_updated`（內容一律由 `ViewProjector.project(session)` 產生）。本功能不新增訊息種類。
 
-## 老師 view 的 `export` 區塊（新增，只在 RESULT_PUBLISHED）
+## 老師 view 的 `export` 區塊（新增，只在 RESULT_PUBLISHED，且有紀錄時才出現）
+
+- **出現條件**：階段為 RESULT_PUBLISHED，**且**符合下列任一——本場已匯出過 CSV（`csvExportedAt` 不為 `null`）、已有寫回結果（`last` 不為 `null`）、寫回進行中（`inProgress` 為 `true`）。三者皆無時**整個 `export` 鍵省略**（實作：`ViewProjector._export_block()` 回傳 `None`）。
+- **缺少即預設值**：前端收到沒有 `export` 的 view，一律視為 `csvExportedAt = null`、`writeback = { inProgress: false, last: null }`，不得因缺少而報錯。
+- 其他階段（PREPARING、ANSWERING、ENDED）的老師 view 沒有 `export`。
 
 ```json
 {

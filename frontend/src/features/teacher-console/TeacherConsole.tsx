@@ -4,6 +4,7 @@ import { PublishedResults } from "../../shared/components/PublishedResults";
 import { AnswerBoard } from "../answer-board/AnswerBoard";
 import { ResultConfirmationPanel } from "../answer-board/ResultConfirmationPanel";
 import { QuestionImportPanel } from "../question-import/QuestionImportPanel";
+import { ResultsExportPanel } from "../results-export/ResultsExportPanel";
 import { GroupPanel } from "./GroupPanel";
 import { PhaseControls } from "./PhaseControls";
 
@@ -23,6 +24,7 @@ export function TeacherConsole() {
       {view?.role === "teacher" && view.phase === "RESULT_PUBLISHED" && phase === "RESULT_PUBLISHED" && (
         <PublishedResults results={view.results} />
       )}
+      <ResultsExportPanel />
       <GroupPanel />
     </main>
   );

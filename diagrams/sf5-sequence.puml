@@ -25,21 +25,19 @@ participant "Google 試算表" as Sheet
 T -> TUI : 按「匯出 CSV」
 TUI -> API : 匯出要求（老師 token）
 API -> API : 檢查老師身分（學生、未登入 → 拒絕）
-API -> Csv : export()
-Csv -> Csv : 短暫取得 activityLock
-Csv -> Phase : currentPhase()
+API -> API : 匯出端點（api/routers/export.py）短暫取得 activityLock
+API -> Phase : currentPhase()
 alt 不是「結果已公布」
-  Csv --> API : RESULT_NOT_PUBLISHED「結果公布後才能匯出或寫回」
-  API --> TUI : 錯誤訊息
+  API --> TUI : RESULT_NOT_PUBLISHED「結果公布後才能匯出或寫回」
 else 結果已公布
-  Csv -> Confirm : confirmedResults()（取快照）
-  Csv -> Csv : 記錄 csvExportedAt；釋放 activityLock
-  Csv -> Csv : 鎖外組檔：一題 × 一組 × 一個作答格（只列有送出的組）；\n無人送出的題目 1 列；依題目 → 順位 → 作答格排序
-  Csv -> Csv : 題號、組別、答案、本題判定以半形 = + - @ Tab CR LF 開頭 → 前置單引號；\n再依 CSV 規則加雙引號；CRLF；UTF-8 ＋ BOM
-  Csv --> API : ExportFile
+  API -> Confirm : exportSnapshot()（持鎖取快照）
+  API -> API : 以 exportClock 記錄 csvExportedAt；釋放 activityLock
+  API -> Csv : 鎖外組檔（csv_export 模組純函式）：buildRows\n一題 × 一組 × 一個作答格（只列有送出的組）；\n無人送出的題目 1 列；依題目 → 順位 → 作答格排序
+  Csv -> Csv : 題號、組別、答案、本題判定以半形 = + - @ Tab CR LF 開頭 → 前置單引號；\n再依 CSV 規則加雙引號；CRLF；UTF-8 ＋ BOM（toCsvBytes）
+  Csv --> API : CSV 位元組；contentDisposition(now)
+  API -> BC : 推送老師 view（export.csvExportedAt）
   API --> TUI : 200 text/csv；Content-Disposition：\nfilename 為 quiz-results_YYYYMMDD-HHmmss.csv（英數備援）；\nfilename* 為 UTF-8 編碼的 搶答結果_YYYYMMDD-HHmmss.csv
-  TUI --> T : fetch ＋ Blob 下載（不使用 Cookie）
-  Csv -> BC : 推送老師 view（export.csvExportedAt）
+  TUI --> T : fetch ＋ Blob 下載（token 只在 Authorization 標頭，不在網址；不使用 Cookie）
 end
 
 == 2. 寫回 Guided Notes ==
@@ -49,7 +47,7 @@ API -> WB : preparePlan()
 WB -> WB : 短暫取得 activityLock：確認結果已公布、取勝出答案與匯入時位置；釋放
 WB -> GW : fetchSnapshot(試算表)（讀取目前內容，不持鎖）
 GW -> Sheet : 讀取值與合併範圍
-WB --> API : WritebackPlan（將寫入的格與答案、將被覆蓋的格與目前內容、\n無人答對不寫入的題號、上次寫回時間）
+WB --> API : PlanOutcome：WritebackPlan（將寫入的格與答案、將被覆蓋的格與目前內容、\n無人答對不寫入的題號、上次寫回時間）＋ ReadError（讀取失敗時仍回計畫，目前內容為空）
 API --> TUI : 顯示確認畫面
 alt 老師取消
   TUI --> T : 不寫入任何內容
@@ -69,7 +67,8 @@ else 老師確認
       WB -> WB : 結果 FAILED ＋ 錯誤代碼（未寫入任何儲存格）
     else 有編輯權限
       WB -> GW : fetchSnapshot(試算表)（寫入前重讀）
-      WB -> Parser : parse(snapshot)
+      WB -> WB : verify_layout(匯入時題庫, snapshot)（services/writeback.py 的模組函式）
+      WB -> Parser : parse(snapshot)（在 verify_layout 內）
       WB -> WB : 與匯入時逐題比對：工作表、題號文字與題號格、\n作答格數量、題內順序與位置
       alt 任一題不符
         WB -> WB : 結果 FAILED ＋ LAYOUT_CHANGED ＋ 不符題號與原因（未寫入任何儲存格）
@@ -115,7 +114,7 @@ else 老師確認
   TUI -> API : 重新開始（老師 token）
   API -> RS : restart()
   RS -> RS : 取得 activityLock
-  RS -> Phase : currentPhase()
+  RS -> Phase : requireRestartable()
   alt 準備中或搶答中
     RS --> API : RESTART_NOT_ALLOWED「只有搶答結束後才能重新開始」（階段與資料不變）
     API --> TUI : 錯誤訊息
