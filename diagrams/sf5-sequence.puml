@@ -26,60 +26,73 @@ T -> TUI : 按「匯出 CSV」
 TUI -> API : 匯出要求（老師 token）
 API -> API : 檢查老師身分（學生、未登入 → 拒絕）
 API -> Csv : export()
+Csv -> Csv : 短暫取得 activityLock
 Csv -> Phase : currentPhase()
 alt 不是「結果已公布」
-  Csv --> API : 拒絕「結果公布後才能匯出」
+  Csv --> API : RESULT_NOT_PUBLISHED「結果公布後才能匯出或寫回」
   API --> TUI : 錯誤訊息
 else 結果已公布
-  Csv -> Confirm : confirmedResults()
-  Csv -> Csv : 建立列：一題 × 一組 × 一個作答格（只列有送出的組）；\n無人送出的題目 1 列；依題目 → 順位 → 作答格排序
-  Csv -> Csv : 以 = + - @ Tab 換行 開頭的值前置單引號；\nCSV 跳脫逗號、引號、換行；UTF-8 ＋ BOM
-  Csv --> API : ExportFile（檔名含日期時間，不含試算表 ID）
-  API --> TUI : 下載檔案
-  Csv -> Csv : 記錄 csvExportedAt（匯出紀錄，重新開始時清除）
+  Csv -> Confirm : confirmedResults()（取快照）
+  Csv -> Csv : 記錄 csvExportedAt；釋放 activityLock
+  Csv -> Csv : 鎖外組檔：一題 × 一組 × 一個作答格（只列有送出的組）；\n無人送出的題目 1 列；依題目 → 順位 → 作答格排序
+  Csv -> Csv : 題號、組別、答案、本題判定以半形 = + - @ Tab CR LF 開頭 → 前置單引號；\n再依 CSV 規則加雙引號；CRLF；UTF-8 ＋ BOM
+  Csv --> API : ExportFile
+  API --> TUI : 200 text/csv；Content-Disposition：\nfilename 為 quiz-results_YYYYMMDD-HHmmss.csv（英數備援）；\nfilename* 為 UTF-8 編碼的 搶答結果_YYYYMMDD-HHmmss.csv
+  TUI --> T : fetch ＋ Blob 下載（不使用 Cookie）
+  Csv -> BC : 推送老師 view（export.csvExportedAt）
 end
 
 == 2. 寫回 Guided Notes ==
 T -> TUI : 按「寫回 Guided Notes」
 TUI -> API : 準備寫回（老師 token）
 API -> WB : preparePlan()
-WB -> Phase : currentPhase() = 結果已公布？
-WB -> Confirm : confirmedResults()（勝出組各格答案）
-WB -> GW : fetchSnapshot(試算表)（讀取目前內容）
+WB -> WB : 短暫取得 activityLock：確認結果已公布、取勝出答案與匯入時位置；釋放
+WB -> GW : fetchSnapshot(試算表)（讀取目前內容，不持鎖）
 GW -> Sheet : 讀取值與合併範圍
-WB --> API : WritebackPlan（將寫入的格與答案、將被覆蓋的格與目前內容、\n無人答對不寫入的題號）
+WB --> API : WritebackPlan（將寫入的格與答案、將被覆蓋的格與目前內容、\n無人答對不寫入的題號、上次寫回時間）
 API --> TUI : 顯示確認畫面
 alt 老師取消
   TUI --> T : 不寫入任何內容
 else 老師確認
   TUI -> API : 執行寫回（老師 token）
   API -> WB : execute()
-  WB -> WB : 寫回進行中？（是 → WRITEBACK_IN_PROGRESS）；設為進行中
-  WB -> GW : ensureEditable(試算表)
-  alt 金鑰未設定／找不到試算表／沒有權限／需要編輯權限／無法連線
-    WB --> API : FAILED ＋ 錯誤代碼（未寫入任何儲存格）
-  else 有編輯權限
-    WB -> GW : fetchSnapshot(試算表)（寫入前重讀）
-    WB -> Parser : parse(snapshot)
-    WB -> WB : 與匯入時的版面逐題比對\n（工作表、表頭、題號位置、作答格位置）
-    alt 任一題不符
-      WB --> API : FAILED ＋ LAYOUT_CHANGED ＋ 不符題號與原因（未寫入任何儲存格）
-    else 版面相同
-      WB -> GW : writeValues(勝出答案：依匯入時記錄的作答格，題內順序對應；\n無人答對的題目不寫；純文字寫入)
-      GW -> Sheet : 一次寫入全部儲存格
-      alt 全部寫入
-        GW --> WB : WriteOutcome（全部已寫入）
-        WB --> API : SUCCEEDED（n 題、m 格、完成時間）
-      else 寫入中斷、無法確認結果
-        GW --> WB : WriteOutcome（已寫入／未確認的格）
-        WB --> API : INTERRUPTED ＋ 已寫入與未寫入清單
+  group A 開始（持 activityLock，短暫）
+    WB -> Phase : currentPhase() = 結果已公布？（否 → RESULT_NOT_PUBLISHED）
+    WB -> WB : writebackInProgress？（是 → WRITEBACK_IN_PROGRESS）
+    WB -> Confirm : confirmedResults()（沒有勝出題目 → NOTHING_TO_WRITE）
+    WB -> WB : 建立不可變的寫回計畫；設 writebackInProgress = true
+    WB -> BC : 推送老師 view（寫回中）
+  end
+  group B 與 Google 連線（不持鎖，執行緒中）
+    WB -> GW : ensureEditable(試算表)
+    alt 金鑰未設定／找不到試算表／沒有權限／需要編輯權限／無法連線
+      WB -> WB : 結果 FAILED ＋ 錯誤代碼（未寫入任何儲存格）
+    else 有編輯權限
+      WB -> GW : fetchSnapshot(試算表)（寫入前重讀）
+      WB -> Parser : parse(snapshot)
+      WB -> WB : 與匯入時逐題比對：工作表、題號文字與題號格、\n作答格數量、題內順序與位置
+      alt 任一題不符
+        WB -> WB : 結果 FAILED ＋ LAYOUT_CHANGED ＋ 不符題號與原因（未寫入任何儲存格）
+      else 版面相同
+        WB -> GW : writeValues(勝出答案依匯入時記錄的作答格、題內順序對應；\n無人答對不寫；RAW 純文字，不加單引號)
+        GW -> Sheet : values.batchUpdate 一次寫入全部儲存格
+        alt 成功
+          WB -> WB : 結果 SUCCEEDED（n 題、m 格）
+        else HTTP 錯誤回應
+          WB -> WB : 結果 FAILED（未寫入任何儲存格）
+        else 連線類例外（WriteOutcomeUnknown）
+          WB -> GW : fetchSnapshot(試算表)（重讀比對每格是否等於答案）
+          WB -> WB : 結果 INTERRUPTED ＋ 已確認寫入／未確認清單\n（重讀也失敗 → 全部列為未確認）；不自動還原
+        end
       end
     end
   end
-  WB -> WB : 記錄 lastWriteback；解除進行中
-  WB -> BC : 推送寫回結果（只送老師）
+  group C 結束（持 activityLock，短暫；finally 必定執行）
+    WB -> WB : 記錄 lastWriteback；writebackInProgress = false
+    WB -> BC : 推送老師 view（export.writeback.last）
+  end
   BC -> TUI2 : 2 秒內顯示最後一次寫回結果
-  API --> TUI : 顯示結果（成功、失敗原因，或已寫入／未寫入清單）
+  API --> TUI : 200 WritebackResult（成功、失敗原因，或已寫入／未寫入清單）
 end
 note right of GW
   錯誤訊息不含金鑰內容、金鑰路徑或 Google 原始錯誤；
@@ -97,19 +110,23 @@ alt 老師取消
 else 老師確認
   TUI -> API : 重新開始（老師 token）
   API -> RS : restart()
-  RS -> RS : 匯入或寫回進行中？（是 → 拒絕）
   RS -> RS : 取得 activityLock
   RS -> Phase : currentPhase()
   alt 準備中或搶答中
-    RS --> API : 拒絕「只有搶答結束後才能重新開始」（階段與資料不變）
+    RS --> API : RESTART_NOT_ALLOWED「只有搶答結束後才能重新開始」（階段與資料不變）
+    API --> TUI : 錯誤訊息
+  else 匯入或寫回進行中（importInProgress 或 writebackInProgress）
+    RS --> API : RESTART_BLOCKED「匯入或寫回進行中，請稍後再試」
     API --> TUI : 錯誤訊息
   else 已結束或結果已公布
-    RS -> RS : 清除題目與匯入來源、提交與順位、判定與標記、匯出紀錄
-    RS -> Phase : restart()（→ 準備中）
-    RS -> BC : 階段變更 → 所有老師與學生
+    RS -> RS : 清除題目與匯入來源、提交與順位（序號歸零）、\n判定與標記（解除鎖定）、匯出紀錄（中間不 await）
+    RS -> Phase : restart()（restart_from_ended／restart_from_published → 準備中）
+    RS -> BC : phase_changed（PREPARING）→ 所有老師與學生
+    RS -> BC : questions_updated（summary 為 null）→ 只送老師
+    RS -> BC : view_updated（ViewProjector.project）→ 所有老師與學生
     BC -> TUI : 準備中、空題庫；組別清單與名稱不變
     BC -> TUI2 : 同上（老師維持登入）
-    BC -> SUI : 階段變更與新 view：準備中、沒有題目\n（不含上一場的答案或結果）
+    BC -> SUI : 準備中的 view：沒有題目\n（不含上一場的答案或結果；不送 kicked、不關閉連線）
     SUI --> S : 2 秒內顯示「準備中」（老師正在準備題目）；\n仍在原組別、不被踢出，身分與 token 有效（已與 OpenSpec 組對齊）
     API --> TUI : 完成
   end

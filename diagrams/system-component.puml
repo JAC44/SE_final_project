@@ -58,7 +58,7 @@ node "本機伺服器" {
   }
   package "子功能 5：結果匯出與重新開始" as SF5 {
     [CSV 匯出器\nCsvExporter\n(UTF-8 BOM、防公式注入)] as Csv
-    [寫回服務\nWritebackService\n(重讀比對版面、純文字寫入)] as Writer
+    [寫回服務\nWritebackService\n(開始與結束短暫持鎖、Google 期間不持鎖；\n重讀比對版面、RAW 純文字寫入)] as Writer
     [重新開始服務\nRestartService\n(已結束／結果已公布 → 準備中)] as Restart
     [本場匯出狀態\nActivityExportState] as ExportState
   }
