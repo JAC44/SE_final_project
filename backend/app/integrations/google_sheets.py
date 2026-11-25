@@ -18,6 +18,7 @@ from google_auth_httplib2 import AuthorizedHttp
 from googleapiclient.discovery import build
 from googleapiclient.errors import HttpError
 
+from app.domain.export import CellWrite, WriteOutcomeUnknown
 from app.domain.import_error import ImportError, ImportErrorCode
 from app.domain.spreadsheet import GridRange, SheetGrid, SpreadsheetRef, SpreadsheetSnapshot
 from app.integrations.service_account import ServiceAccountConfig
@@ -149,7 +150,56 @@ class GoogleSheetsGateway:
                 extra={"serviceAccountEmail": self.service_account_email()},
             )
 
+    def write_values(self, ref: SpreadsheetRef, writes: list[CellWrite]) -> None:
+        """一次 values.batchUpdate 寫入全部儲存格，valueInputOption = RAW（不解析輸入、不加任何單引號）。
+
+        HTTP 錯誤回應 → 未寫入任何儲存格（轉成 ImportError）；連線類例外 → 請求可能已送達，拋 WriteOutcomeUnknown。
+        不自動重試；日誌只記 HTTP 狀態與 reason，不記金鑰、路徑與寫入內容。
+        """
+        self._require_key()
+        sheets, _ = self._build_services()
+        body = {
+            "valueInputOption": "RAW",
+            "data": [
+                {"range": f"{_quote_sheet_name(w.sheet_name)}!{w.cell}", "values": [[w.text]]}
+                for w in writes
+            ],
+        }
+        try:
+            sheets.spreadsheets().values().batchUpdate(
+                spreadsheetId=ref.spreadsheet_id, body=body
+            ).execute()
+        except HttpError as exc:
+            raise self._map_write_http_error(exc) from None
+        except _NETWORK_ERRORS as exc:
+            logger.warning("寫入時連線中斷，結果不明：%s", type(exc).__name__)
+            raise WriteOutcomeUnknown() from None
+
     # ---- 內部 ----
+
+    def _map_write_http_error(self, exc: HttpError) -> ImportError:
+        status, google_status, reasons = _error_status_and_reasons(exc)
+        logger.warning(
+            "Google Sheets API 寫入回應錯誤：HTTP %s status=%s reason=%s",
+            status,
+            google_status,
+            ",".join(sorted(reasons)) or "-",
+        )
+        email = {"serviceAccountEmail": self.service_account_email()}
+        if status == 403 and reasons & _API_DISABLED_REASONS:
+            name = _API_NAMES["sheets"]
+            return ImportError(
+                ImportErrorCode.SHEETS_UNAVAILABLE,
+                details=[f"{name} 尚未啟用，請在 Google Cloud 專案中啟用 {name}"],
+            )
+        if status == 404:
+            return ImportError(ImportErrorCode.SPREADSHEET_NOT_FOUND)
+        if status == 403 and not reasons & _RATE_LIMIT_REASONS:
+            # 寫回前才剛成功讀過這份試算表：PERMISSION_DENIED 代表「讀得到、寫不了」＝只有檢視權限
+            if google_status == "PERMISSION_DENIED":
+                return ImportError(ImportErrorCode.EDIT_PERMISSION_REQUIRED, extra=email)
+            return ImportError(ImportErrorCode.NO_ACCESS, extra=email)
+        return ImportError(ImportErrorCode.SHEETS_UNAVAILABLE)
 
     def _require_key(self) -> None:
         if not self._config.configured:

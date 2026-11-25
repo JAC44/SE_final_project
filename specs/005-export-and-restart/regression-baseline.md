@@ -93,3 +93,41 @@
 | 前端 | 195 passed | 未動（階段 1 只驗證後端） |
 
 階段 1 新增的測試檔：`test_service_account_scopes.py`（9）、`test_clear_and_export_state.py`（21）、`test_restart_service.py`（16）、`test_restart_api.py`（16）、`test_restart_push.py`（7）。
+
+## 階段 2 紅燈紀錄（T015–T031）
+
+CSV 與寫回服務先建立只含 `raise NotImplementedError("T018"／"T028")` 的暫時樁。`FakeSheetsGateway`（測試替身）與真實 `GoogleSheetsGateway` 的新方法在 T026／T027 才實作，
+所以 T020、T021、T027 的紅燈是「缺少該方法或參數」（`AttributeError`、`TypeError: unexpected keyword argument`），不是匯入錯誤。
+
+| 任務 | 測試群組 | 第一次執行的結果 | 失敗原因 |
+|------|----------|------------------|----------|
+| T017 | `test_csv_export.py` | 45 failed（全部） | `NotImplementedError: T018` |
+| T017 | `test_export_api.py`（階段 2 開始時 13 個） | 13 failed（全部） | 端點不存在（404） |
+| T025 | `test_fake_sheets_gateway_write.py` | 30 failed、1 passed | 替身尚無 `write_values`、版面輔助與失敗模式參數（`AttributeError`、`TypeError`）；通過的是「預設行為不變」守門測試 |
+| T025 | `test_writeback_layout.py` | 12 failed（全部） | 替身缺 `set_cell`、`insert_rows`、`delete_rows`、`delete_sheet` |
+| T025 | `test_writeback_service.py` | 30 failed（全部） | `NotImplementedError: T028` |
+| T025 | `test_writeback_locking.py` | 13 failed（全部） | `NotImplementedError: T028`、替身缺 `write_started` |
+| T025 | `test_writeback_api.py`（階段 2 開始時 26 個） | 22 failed、4 passed | 端點不存在（404）；通過的是「學生 view 沒有 export」等守門測試 |
+| T025 | `test_writeback_push.py` | 4 failed、3 passed | 端點 404、替身缺 `write_started`；通過的是學生端守門測試 |
+| T025 | `test_export_formats.py`（T030） | 3 failed、3 passed | 寫回端點 404；**CSV 部分一開始就綠燈**，因為 T018、T019 已先完成 |
+| T027 | `test_google_sheets_write.py` | 27 failed（全部） | `GoogleSheetsGateway` 沒有 `write_values` |
+
+**一開始就綠燈的測試**：T030 的 3 個 CSV 測試（原因：CSV 已在 T018、T019 實作）、`test_fake_sheets_gateway_write.py` 的預設行為守門測試、各 API 與 WebSocket 檔裡的「學生沒有 export」守門測試。
+這些由突變檢查證明有效：`test_csv_export.py` 與 `test_export_api.py` 對 CSV 的 7 個防注入開頭字元各自轉紅；學生沒有 `export` 的守門測試則靠 `ViewProjector` 本身只對老師 view 加區塊（學生 view 的程式碼沒有任何改動）。
+
+## 階段 2 完成後的結果（T015–T031）
+
+| 項目 | 階段 1 | 階段 2 完成後 |
+|------|--------|----------------|
+| 後端測試 | 791 passed | **1003 passed**（新增 212 個，無任何新的紅燈） |
+| 既有測試檔 | — | 一行未改；被修改的測試相關檔只有測試替身 `tests/fakes/fake_sheets_gateway.py`（參數只增不改） |
+| 子功能 2、2 補充既有測試 | — | 每個檔的測試數量與 T001 基準完全相同，全部通過（見 T044 表） |
+
+階段 2 新增的測試檔：`test_csv_export.py`（45）、`test_export_api.py`（14）、`test_fake_sheets_gateway_write.py`（31）、`test_google_sheets_write.py`（27）、
+`test_writeback_layout.py`（12）、`test_writeback_service.py`（30）、`test_writeback_locking.py`（13）、`test_writeback_api.py`（27）、`test_writeback_push.py`（7）、`test_export_formats.py`（6）。
+另有共用工具 `tests/writeback_helpers.py`。
+
+依賴 `FakeSheetsGateway` 或 `fake_gateway` 的既有測試檔（`git grep -l "FakeSheetsGateway\|fake_gateway" backend/tests`），數量與 T001 基準相同：
+`test_import_errors.py`（22）、`test_no_secrets_leak.py`（3）、`test_question_descriptions_api.py`（5）、`test_guided_notes_parser.py`（80）、`test_import_in_progress_flag.py`（7）、
+`test_import_service.py`（5）、`test_import_vs_open_answering_race.py`（10）、`test_question_descriptions.py`（71）、`test_question_descriptions_performance.py`（1）、
+`test_spreadsheet_model.py`（52）、`test_questions_updated.py`（3），以及由 conftest 的自動替身間接依賴的 `test_questions_api.py`（9）等。

@@ -1,4 +1,6 @@
 import asyncio
+from collections.abc import Callable
+from datetime import datetime
 
 from fastapi import Request
 
@@ -20,6 +22,7 @@ from app.services.result_confirmation import ResultConfirmationService, ResultDe
 from app.services.submission_book import SubmissionBook
 from app.services.submission_service import SubmissionService
 from app.services.view_projector import ViewProjector
+from app.services.writeback import WritebackService
 
 
 class AppState:
@@ -39,7 +42,10 @@ class AppState:
         self.submission_service = SubmissionService(self)
         self.decision_book = ResultDecisionBook()
         self.export_state = ActivityExportState()
+        # 匯出檔名與匯出時間用的時鐘（伺服器本機時間，含時區）；測試可替換成固定時間
+        self.export_clock: Callable[[], datetime] = lambda: datetime.now().astimezone()
         self.restart_service = RestartService(self)
+        self.writeback_service = WritebackService(self)
         self.result_service = ResultConfirmationService(self)
         self.question_bank = QuestionBank()
         self.question_count_provider: QuestionCountProvider = self.question_bank

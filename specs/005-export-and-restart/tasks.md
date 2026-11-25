@@ -99,17 +99,17 @@
 
 **Independent Test**：題組版完成一場並公布，`GET /api/results/export.csv` 的位元組以 `csv.reader` 讀回，列數、欄位、順位、勝出標記與公布結果一致。
 
-- [ ] T015 [P] [US1] 撰寫 `backend/tests/unit/test_csv_export.py`：
+- [x] T015 [P] [US1] 撰寫 `backend/tests/unit/test_csv_export.py`：
   - `build_rows`：欄位順序「題號、組別、作答格序號、答案、搶答順位、是否勝出、本題判定」；只列有送出的組；無人送出的題 1 列（組別、序號、答案、順位為空，是否勝出「否」，本題判定「無人答對」）；有送出但標記「無人答對」的題各列皆「否」；排序為題目 → 順位 → 作答格；
   - `guard_formula`：contracts/csv-format.md 的 **12 個案例**全部參數化（`=SUM(A1:A3)`、`+1`、`-5`、`@cmd`、Tab 開頭、CR 開頭、LF 開頭、`=A1,"x"`、全形 `＝1`、`a=1`、組別 `-G1`、題號 `+1`）；
   - `to_csv_bytes`：前 3 位元組為 `EF BB BF`；列尾 `\r\n`；含逗號、雙引號、換行的欄位加雙引號且內部 `""`；以 `csv.reader` 讀回每列 7 欄；
   - `filename(now)`：固定時間回傳 `("搶答結果_20261125-143005.csv", "quiz-results_20261125-143005.csv")`；`content_disposition()` 完全等於 `attachment; filename="quiz-results_20261125-143005.csv"; filename*=UTF-8''%E6%90%B6%E7%AD%94%E7%B5%90%E6%9E%9C_20261125-143005.csv`
-- [ ] T016 [P] [US1] 撰寫 `backend/tests/api/test_export_api.py`：PREPARING、ANSWERING、ENDED 呼叫回 409 `RESULT_NOT_PUBLISHED`（附 `phase`）；學生 403、無 token 401；成功時 `Content-Type: text/csv; charset=utf-8`、`Content-Disposition` 完全等於預期（注入固定時鐘）、`Cache-Control: no-store`、本體以 BOM 開頭、列數符合 SC-001；匯出後老師收到含 `export.csvExportedAt` 的 `view_updated`、學生收不到任何訊息；兩個老師同時匯出得到相同內容；`export_state.writeback_in_progress` 為 True 時匯出仍成功（不被寫回阻擋）；`csv_exported_at` 在取得快照時記錄（contracts/http-api.md）；
+- [x] T016 [P] [US1] 撰寫 `backend/tests/api/test_export_api.py`：PREPARING、ANSWERING、ENDED 呼叫回 409 `RESULT_NOT_PUBLISHED`（附 `phase`）；學生 403、無 token 401；成功時 `Content-Type: text/csv; charset=utf-8`、`Content-Disposition` 完全等於預期（注入固定時鐘）、`Cache-Control: no-store`、本體以 BOM 開頭、列數符合 SC-001；匯出後老師收到含 `export.csvExportedAt` 的 `view_updated`、學生收不到任何訊息；兩個老師同時匯出得到相同內容；`export_state.writeback_in_progress` 為 True 時匯出仍成功（不被寫回阻擋）；`csv_exported_at` 在取得快照時記錄（contracts/http-api.md）；
   - **效能（SC-006）**：以 `FakeSheetsGateway.from_rows` 建立 100 題、10 組全部送出的活動並公布，從送出 `GET /api/results/export.csv` 到收到完整本體在 3 秒內；
   - **第二場不含第一場資料（SC-008、FR-026）**：第一場以組別 `Group1`、`Group2` 送出帶標記 `ROUND1-` 的答案並公布 → 重新開始 → 以另一份題庫（`from_rows` 建立、題號與作答格位置不同）進行第二場，只有 `Group3` 送出並公布 → 匯出 CSV：CSV 不含任何 `ROUND1-` 答案、不含第一場的題號，第一場送出的組別 `Group1`、`Group2` 不出現（寫回部分見 T024）
-- [ ] T017 [US1] 執行 T015、T016 確認紅燈
-- [ ] T018 [US1] 實作 `backend/app/services/csv_export.py`（`build_rows`、`guard_formula`、`to_csv_bytes`、`filename`、`content_disposition`；只用標準 `csv`、`urllib.parse.quote`；時鐘可注入），使 T015 綠燈
-- [ ] T019 [US1] 新增 `backend/app/api/routers/export.py` 的 `GET /api/results/export.csv`（`require_teacher`；鎖內取確認結果快照並記錄 `csv_exported_at`、鎖外組檔；推送老師 view）；`backend/app/services/view_projector.py` 老師 RESULT_PUBLISHED view 新增 `export` 區塊（`csvExportedAt`、`writeback`），學生 view 不變；在 `backend/app/main.py` 掛載；使 T016 綠燈
+- [x] T017 [US1] 執行 T015、T016 確認紅燈
+- [x] T018 [US1] 實作 `backend/app/services/csv_export.py`（`build_rows`、`guard_formula`、`to_csv_bytes`、`filename`、`content_disposition`；只用標準 `csv`、`urllib.parse.quote`；時鐘可注入），使 T015 綠燈
+- [x] T019 [US1] 新增 `backend/app/api/routers/export.py` 的 `GET /api/results/export.csv`（`require_teacher`；鎖內取確認結果快照並記錄 `csv_exported_at`、鎖外組檔；推送老師 view）；`backend/app/services/view_projector.py` 老師 RESULT_PUBLISHED view 新增 `export` 區塊（`csvExportedAt`、`writeback`），學生 view 不變；在 `backend/app/main.py` 掛載；使 T016 綠燈
 
 ---
 
@@ -121,37 +121,37 @@
 
 ### Tests（先寫，確認紅燈）
 
-- [ ] T020 [P] [US2] 撰寫 `backend/tests/unit/test_fake_sheets_gateway_write.py`：`write_values` 批次原子性（任一目標工作表不存在 → 全部不套用）、寫入值一律存為字串、`writes_log` 記錄；失敗模式 `deny_edit`、`missing`、`no_access`、`unavailable`、`interrupt_before_apply`（未套用、拋 `WriteOutcomeUnknown`）、`interrupt_after_apply`（已套用、拋 `WriteOutcomeUnknown`）、`fail_reread`；版面輔助 `insert_rows`、`delete_rows`、`set_cell`、`delete_sheet` 會反映在下一次 `fetch_snapshot`；`block_until(event)` 讓呼叫在執行緒中等待，用來證明不持鎖
-- [ ] T021 [P] [US2] 撰寫 `backend/tests/unit/test_writeback_layout.py`（題組版匯入後改動假試算表，再執行寫回）：**插入列**（題 1 上方）、**刪除列**、**刪除工作表**、**題號移動**（題號搬到別列）、**作答格數改變**（某題少一個作答格或多一個）、題號文字改變、多出一題、無法辨識題號——每種皆 `FAILED` ＋ `LAYOUT_CHANGED`、`mismatches` 含正確題號與原因、`writes_log` 沒有任何套用的寫入；只改作答格內容、題目敘述或格式 → 版面相同、寫回成功
-- [ ] T022 [P] [US2] 撰寫 `backend/tests/unit/test_writeback_service.py`：
+- [x] T020 [P] [US2] 撰寫 `backend/tests/unit/test_fake_sheets_gateway_write.py`：`write_values` 批次原子性（任一目標工作表不存在 → 全部不套用）、寫入值一律存為字串、`writes_log` 記錄；失敗模式 `deny_edit`、`missing`、`no_access`、`unavailable`、`interrupt_before_apply`（未套用、拋 `WriteOutcomeUnknown`）、`interrupt_after_apply`（已套用、拋 `WriteOutcomeUnknown`）、`fail_reread`；版面輔助 `insert_rows`、`delete_rows`、`set_cell`、`delete_sheet` 會反映在下一次 `fetch_snapshot`；`block_until(event)` 讓呼叫在執行緒中等待，用來證明不持鎖
+- [x] T021 [P] [US2] 撰寫 `backend/tests/unit/test_writeback_layout.py`（題組版匯入後改動假試算表，再執行寫回）：**插入列**（題 1 上方）、**刪除列**、**刪除工作表**、**題號移動**（題號搬到別列）、**作答格數改變**（某題少一個作答格或多一個）、題號文字改變、多出一題、無法辨識題號——每種皆 `FAILED` ＋ `LAYOUT_CHANGED`、`mismatches` 含正確題號與原因、`writes_log` 沒有任何套用的寫入；只改作答格內容、題目敘述或格式 → 版面相同、寫回成功
+- [x] T022 [P] [US2] 撰寫 `backend/tests/unit/test_writeback_service.py`：
   - 計畫：將寫入的格與答案、`current_text`（非空計入 `overwrite_count`）、`skipped_questions`、`last_written_at`；沒有勝出題目 → `NOTHING_TO_WRITE`；非 RESULT_PUBLISHED → `RESULT_NOT_PUBLISHED`；
   - **RAW**：勝出答案 `=SUM(A1:A3)`、`001`、`1/2`、`TRUE`、`3.0`、多行答案（`"第一行\n第二行"`，換行保留）寫入後 `fetch_snapshot` 讀回的值完全相同（字串），**且不含前置單引號**（與 CSV 路徑對照）；合併儲存格寫入左上角；題組依題內順序對應、不互換；作答格以外與無人答對題的儲存格不變；
   - **全有或全無**：`deny_edit`、`missing`、`no_access`、`unavailable`、金鑰未設定 → `FAILED` 與對應 `error_code`、`unwritten_cells` 為全部、`writes_log` 無套用；`EDIT_PERMISSION_REQUIRED`、`NO_ACCESS` 附 `service_account_email`；
   - **結果不明的逐格比對**：`interrupt_before_apply` → `INTERRUPTED`、`written_cells == []`；`interrupt_after_apply` → `INTERRUPTED`、`written_cells` 為全部；部分格事先已等於答案時正確分類；`fail_reread` → 全部列為未確認；不自動還原；
   - **冪等**：成功後再寫回一次，試算表內容相同、`last_written_at` 更新；
   - 所有 `message` 等於 contracts/http-api.md 的原文，且不含金鑰內容、金鑰路徑、試算表 ID
-- [ ] T023 [P] [US2] 撰寫 `backend/tests/unit/test_writeback_locking.py`（`pytest.mark.anyio`）：
+- [x] T023 [P] [US2] 撰寫 `backend/tests/unit/test_writeback_locking.py`（`pytest.mark.anyio`）：
   - **三段持鎖**：讓假 gateway 在 `write_values`（與另一案例在 `fetch_snapshot`）以 `block_until(event)` 停住；此時 `activity_lock` 未被持有（`state.activity_lock.locked()` 為 False），且其他動作在 0.5 秒內完成——匯出 CSV 成功、組別人數推送可執行、`state.restart_service.restart()` 立即回 `RESTART_BLOCKED`（不是等待）；放行後寫回正常完成；
   - **旗標必定清除**：成功、各種 `FAILED`、`INTERRUPTED`、gateway 拋出非預期例外（例如 `RuntimeError`）之後，`writeback_in_progress` 皆為 False，且之後可再次寫回；
   - **非預期例外（`WRITEBACK_INTERNAL_ERROR`）**：第二段拋出非預期例外時，API 回 500 `WRITEBACK_INTERNAL_ERROR`「寫回時發生未預期的錯誤，未確認是否已寫入」（不含例外內容、金鑰或路徑）；同時 `last_writeback` 記錄為 `status = INTERRUPTED`、`error_code = WRITEBACK_INTERNAL_ERROR`、`written_cells = []`、`unwritten_cells` 為全部（結果不明，不重讀）；清除旗標並推送老師 view（老師分頁顯示此結果）；
   - **兩個分頁同時寫回只成功一次**：在第一個寫回停住時發出第二個 → 409 `WRITEBACK_IN_PROGRESS`；以 `asyncio.gather` 同時發出兩次，重複 20 次恰 1 次進入第二段；
   - **與重新開始互斥**：寫回進行中重新開始 → `RESTART_BLOCKED`；寫回結束後重新開始成功；重新開始已完成後才到達的寫回 → `RESULT_NOT_PUBLISHED`
-- [ ] T024 [P] [US2] 撰寫 `backend/tests/api/test_writeback_api.py` 與 `backend/tests/ws/test_writeback_push.py`：`GET /api/writeback/plan`（含讀取失敗時 200 ＋ `readError`）、`POST /api/writeback`（開始前拒絕的 409 與開始後一律 200 ＋ `WritebackResult`）、`GET /api/writeback/status`；學生 403、無 token 401；寫回開始時老師收到 `export.writeback.inProgress == true`、結束後 2 秒內兩個老師分頁都收到 `last`；**寫回停在第二段時老師重新 `auth`（模擬重新整理）**，第一則 `snapshot.view.export.writeback.inProgress` 為 `true`，放行後收到 `last`；**第二場寫回不含第一場資料（SC-008）**：沿用 T016 的兩場情境（第一場答案帶 `ROUND1-`、重新開始後換題庫），第二場公布後寫回，`writes_log` 的寫入目標只有第二場題庫的作答格、內容不含 `ROUND1-`，且計畫的 `lastWrittenAt` 為 `null`（匯出紀錄已清除）；學生在整個過程收不到任何訊息；**學生在四個階段、三種通道（HTTP、WebSocket、重新連線快照）的 view 都不含 `export` 鍵**；失敗回應中不含金鑰內容、金鑰路徑（以測試用假金鑰的路徑與內容字串搜尋）
-- [ ] T025 [US2] 執行 T020–T024 確認紅燈
+- [x] T024 [P] [US2] 撰寫 `backend/tests/api/test_writeback_api.py` 與 `backend/tests/ws/test_writeback_push.py`：`GET /api/writeback/plan`（含讀取失敗時 200 ＋ `readError`）、`POST /api/writeback`（開始前拒絕的 409 與開始後一律 200 ＋ `WritebackResult`）、`GET /api/writeback/status`；學生 403、無 token 401；寫回開始時老師收到 `export.writeback.inProgress == true`、結束後 2 秒內兩個老師分頁都收到 `last`；**寫回停在第二段時老師重新 `auth`（模擬重新整理）**，第一則 `snapshot.view.export.writeback.inProgress` 為 `true`，放行後收到 `last`；**第二場寫回不含第一場資料（SC-008）**：沿用 T016 的兩場情境（第一場答案帶 `ROUND1-`、重新開始後換題庫），第二場公布後寫回，`writes_log` 的寫入目標只有第二場題庫的作答格、內容不含 `ROUND1-`，且計畫的 `lastWrittenAt` 為 `null`（匯出紀錄已清除）；學生在整個過程收不到任何訊息；**學生在四個階段、三種通道（HTTP、WebSocket、重新連線快照）的 view 都不含 `export` 鍵**；失敗回應中不含金鑰內容、金鑰路徑（以測試用假金鑰的路徑與內容字串搜尋）
+- [x] T025 [US2] 執行 T020–T024 確認紅燈
 
 ### Implementation
 
-- [ ] T026 [US2] 擴充 `backend/tests/fakes/fake_sheets_gateway.py`（contracts/sheets-gateway-write.md）：可變狀態、`write_values`（`threading.Lock` 內先驗證後一次套用、值存字串）、失敗模式、版面輔助、`writes_log`、`block_until`；**建構子與 `from_xlsx`、`from_rows` 的參數只增不改，新參數皆有預設值且預設行為等同現在**（子功能 2 既有測試不需修改即通過）；既有讀取行為與既有測試結果不變；使 T020 綠燈
-- [ ] T027 [US2] 在 `backend/app/integrations/sheets_gateway.py` 的 Protocol 新增 `write_values(ref, writes)`；先撰寫 `backend/tests/unit/test_google_sheets_write.py`（以假的 `service` 物件攔截呼叫，確認紅燈）：`values().batchUpdate` 只呼叫一次、`valueInputOption == "RAW"`、range 為 `'工作表'!A1`（名稱內 `'` 重複）、HTTP 404／403（無權限、只有檢視）／429／5xx 對應 `ImportError` 代碼、連線類例外轉 `WriteOutcomeUnknown`、金鑰未設定不送請求；再於 `backend/app/integrations/google_sheets.py` 實作至綠燈（日誌不含金鑰、路徑與寫入內容）
-- [ ] T028 [US2] 實作 `backend/app/services/writeback.py` 的 `WritebackService`：`prepare_plan()`（短暫持鎖取計畫、鎖外讀目前內容）、`execute()` 三段（A 持鎖：階段、旗標、`NOTHING_TO_WRITE`、建立不可變計畫、設旗標、推送；B 不持鎖：`ensure_editable` → `fetch_snapshot` → `parse` → `verify_layout`（research R4 比對表）→ `write_values`，連線類例外 → 重讀逐格比對；C 持鎖於 `finally`：記錄結果、清旗標、推送）；不寫死任何儲存格；寫入值不經過 `guard_formula`；`backend/app/state.py` 建立 `writeback_service`；使 T021–T023 綠燈
-- [ ] T029 [US2] 在 `backend/app/api/routers/export.py` 新增 `GET /api/writeback/plan`、`POST /api/writeback`、`GET /api/writeback/status`（`require_teacher`）；`view_projector.py` 的 `export.writeback` 區塊；使 T024 與全部既有測試綠燈
+- [x] T026 [US2] 擴充 `backend/tests/fakes/fake_sheets_gateway.py`（contracts/sheets-gateway-write.md）：可變狀態、`write_values`（`threading.Lock` 內先驗證後一次套用、值存字串）、失敗模式、版面輔助、`writes_log`、`block_until`；**建構子與 `from_xlsx`、`from_rows` 的參數只增不改，新參數皆有預設值且預設行為等同現在**（子功能 2 既有測試不需修改即通過）；既有讀取行為與既有測試結果不變；使 T020 綠燈
+- [x] T027 [US2] 在 `backend/app/integrations/sheets_gateway.py` 的 Protocol 新增 `write_values(ref, writes)`；先撰寫 `backend/tests/unit/test_google_sheets_write.py`（以假的 `service` 物件攔截呼叫，確認紅燈）：`values().batchUpdate` 只呼叫一次、`valueInputOption == "RAW"`、range 為 `'工作表'!A1`（名稱內 `'` 重複）、HTTP 404／403（無權限、只有檢視）／429／5xx 對應 `ImportError` 代碼、連線類例外轉 `WriteOutcomeUnknown`、金鑰未設定不送請求；再於 `backend/app/integrations/google_sheets.py` 實作至綠燈（日誌不含金鑰、路徑與寫入內容）
+- [x] T028 [US2] 實作 `backend/app/services/writeback.py` 的 `WritebackService`：`prepare_plan()`（短暫持鎖取計畫、鎖外讀目前內容）、`execute()` 三段（A 持鎖：階段、旗標、`NOTHING_TO_WRITE`、建立不可變計畫、設旗標、推送；B 不持鎖：`ensure_editable` → `fetch_snapshot` → `parse` → `verify_layout`（research R4 比對表）→ `write_values`，連線類例外 → 重讀逐格比對；C 持鎖於 `finally`：記錄結果、清旗標、推送）；不寫死任何儲存格；寫入值不經過 `guard_formula`；`backend/app/state.py` 建立 `writeback_service`；使 T021–T023 綠燈
+- [x] T029 [US2] 在 `backend/app/api/routers/export.py` 新增 `GET /api/writeback/plan`、`POST /api/writeback`、`GET /api/writeback/status`（`require_teacher`）；`view_projector.py` 的 `export.writeback` 區塊；使 T024 與全部既有測試綠燈
 
 ---
 
 ## Phase 6: User Story 4 — 不同格式的 Guided Notes 都能正確匯出與寫回（P2）
 
-- [ ] T030 [P] [US4] 撰寫 `backend/tests/api/test_export_formats.py`：以 `FakeSheetsGateway.from_xlsx` 的**單題版**與**格式變化版**範本各完成一場並公布：CSV 題號為試算表原寫法、單題版每題作答格序號皆為 1；寫回位置——單題版 `G5`、`G7`、`G9`、`G11`、`G13`、`G15`，格式變化版只寫入工作表「練習」的 `E3`–`E6`、工作表「說明」完全不變；題組版合併儲存格寫入左上角；先確認紅燈或通過情形
-- [ ] T031 [US4] 若 T030 未全部通過，修正 `csv_export.py` 或 `writeback.py`（不得寫死儲存格或工作表名稱），直到綠燈
+- [x] T030 [P] [US4] 撰寫 `backend/tests/api/test_export_formats.py`：以 `FakeSheetsGateway.from_xlsx` 的**單題版**與**格式變化版**範本各完成一場並公布：CSV 題號為試算表原寫法、單題版每題作答格序號皆為 1；寫回位置——單題版 `G5`、`G7`、`G9`、`G11`、`G13`、`G15`，格式變化版只寫入工作表「練習」的 `E3`–`E6`、工作表「說明」完全不變；題組版合併儲存格寫入左上角；先確認紅燈或通過情形
+- [x] T031 [US4] 若 T030 未全部通過，修正 `csv_export.py` 或 `writeback.py`（不得寫死儲存格或工作表名稱），直到綠燈
 
 ## ✋ 檢查點 2（階段 2 結束）
 

@@ -3,8 +3,15 @@
 from __future__ import annotations
 
 from dataclasses import dataclass, field
-from datetime import datetime
+from datetime import datetime, timezone
 from enum import Enum
+
+
+def iso_utc(moment: datetime | None) -> str | None:
+    """JSON 用的 UTC 時間字串（2026-11-25T06:30:05Z）；None 保持 None。"""
+    if moment is None:
+        return None
+    return moment.astimezone(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
 
 
 @dataclass(frozen=True)
@@ -51,6 +58,27 @@ class WritebackPlan:
     overwrite_count: int
     last_written_at: datetime | None = None  # 本場上一次成功寫回的時間
 
+    def to_dict(self) -> dict:
+        """GET /api/writeback/plan 的本體（readError 由呼叫端補上）。"""
+        return {
+            "spreadsheetTitle": self.spreadsheet_title,
+            "questionCount": self.question_count,
+            "cellCount": self.cell_count,
+            "overwriteCount": self.overwrite_count,
+            "lastWrittenAt": iso_utc(self.last_written_at),
+            "cells": [
+                {
+                    "questionNumber": c.question_number,
+                    "cellIndex": c.cell_index,
+                    "location": f"{c.sheet_name}!{c.cell}",
+                    "answer": c.answer,
+                    "currentText": c.current_text,
+                }
+                for c in self.cells
+            ],
+            "skippedQuestions": list(self.skipped_questions),
+        }
+
 
 @dataclass(frozen=True)
 class LayoutMismatch:
@@ -84,6 +112,23 @@ class WritebackResult:
             raise ValueError("SUCCEEDED 的寫回結果不可有未寫入的儲存格")
         if self.status is WritebackStatus.FAILED and self.written_cells:
             raise ValueError("FAILED 的寫回結果不可有已寫入的儲存格")
+
+    def to_dict(self) -> dict:
+        """HTTP 回應與老師 view 共用的 camelCase 表示（contracts/http-api.md）。"""
+        return {
+            "finishedAt": iso_utc(self.finished_at),
+            "status": self.status.value,
+            "questionCount": self.question_count,
+            "cellCount": self.cell_count,
+            "writtenCells": list(self.written_cells),
+            "unwrittenCells": list(self.unwritten_cells),
+            "errorCode": self.error_code,
+            "message": self.message,
+            "serviceAccountEmail": self.service_account_email,
+            "mismatches": [
+                {"questionNumber": m.question_number, "reason": m.reason} for m in self.mismatches
+            ],
+        }
 
 
 class WriteOutcomeUnknown(Exception):

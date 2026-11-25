@@ -36,6 +36,7 @@ ERROR_TABLE: dict[str, tuple[int, str]] = {
     "NOTHING_TO_WRITE": (409, "沒有需要寫回的題目（所有題目皆為無人答對）"),
     "RESTART_NOT_ALLOWED": (409, "只有搶答結束後才能重新開始"),
     "RESTART_BLOCKED": (409, "匯入或寫回進行中，請稍後再試"),
+    "WRITEBACK_INTERNAL_ERROR": (500, "寫回時發生未預期的錯誤，未確認是否已寫入"),
 }
 
 # 匯入情境的錯誤（子功能 2）；訊息來自 specs/002-guided-notes-import/contracts/http-api.md。

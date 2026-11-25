@@ -13,6 +13,7 @@ from __future__ import annotations
 from typing import TYPE_CHECKING
 
 from app.domain.answer import DecisionKind
+from app.domain.export import iso_utc
 from app.domain.phase import ActivityPhase
 from app.domain.question import Question
 from app.domain.session import ClientSession, StudentMember, TeacherSession
@@ -61,7 +62,31 @@ class ViewProjector:
             view["decisions"] = self._decisions()
         elif phase is ActivityPhase.RESULT_PUBLISHED:
             view["results"] = self._results()
+            export = self._export_block()
+            if export is not None:
+                view["export"] = export
         return view
+
+    def _export_block(self) -> dict | None:
+        """老師「結果已公布」view 的匯出與寫回狀態（只給老師，學生 view 永遠沒有）。
+
+        沒有任何匯出或寫回紀錄時省略整個區塊（畫面視為：未匯出、沒有寫回進行中、沒有上次結果）。
+        """
+        export = self.state.export_state
+        if (
+            export.csv_exported_at is None
+            and not export.writeback_in_progress
+            and export.last_writeback is None
+        ):
+            return None
+        last = export.last_writeback
+        return {
+            "csvExportedAt": iso_utc(export.csv_exported_at),
+            "writeback": {
+                "inProgress": export.writeback_in_progress,
+                "last": last.to_dict() if last is not None else None,
+            },
+        }
 
     def _board(self) -> list[dict]:
         """每題 × 每組：依題目順序；submissions 依 rank；不含 submittedBy、receivedSeq。"""

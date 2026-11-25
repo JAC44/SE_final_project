@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from typing import TYPE_CHECKING, NamedTuple
 
-from app.domain.answer import ConfirmedResult, DecisionKind, ResultDecision
+from app.domain.answer import ConfirmedResult, DecisionKind, ResultDecision, Submission
 from app.domain.phase import ActivityPhase
 from app.domain.question import Question
 from app.errors import AppError
@@ -103,6 +103,21 @@ class ResultConfirmationService:
     async def publish(self):
         """公布：轉換在鎖內進行，讀的是當下最新判定；轉換後鎖定（見 ActivityPhaseManager 的掛鉤）。"""
         return await self.state.phase_manager.publish_result()
+
+    def export_snapshot(
+        self,
+    ) -> tuple[list[str], dict[str, list[Submission]], dict[str, ResultDecision]]:
+        """CSV 匯出用的快照：題號（依題目順序）、每題提交（依 rank）、每題判定。
+
+        回傳的是新建的清單與字典（Submission、ResultDecision 本身不可變），所以呼叫端離開 activity_lock 後
+        仍可安心組檔。只能在持有 activity_lock 時呼叫；階段檢查由呼叫端負責。
+        """
+        state = self.state
+        imported = state.question_bank.current()
+        numbers = [q.number for q in imported.questions] if imported is not None else []
+        submissions = {n: state.submission_book.submissions_of(n) for n in numbers}
+        decisions = {d.question_number: d for d in state.decision_book.all()}
+        return numbers, submissions, decisions
 
     def confirmed_results(self) -> list[ConfirmedResult]:
         """只在「結果已公布」回傳；交接給子功能 5（research R13）。"""
