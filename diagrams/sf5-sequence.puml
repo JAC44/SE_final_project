@@ -86,13 +86,17 @@ else 老師確認
         end
       end
     end
+    note right of WB
+      第二段任何非預期例外 → 結果 INTERRUPTED ＋ WRITEBACK_INTERNAL_ERROR
+      （written 為空、unwritten 為全部，不重讀）；API 回 500，訊息不含例外內容
+    end note
   end
   group C 結束（持 activityLock，短暫；finally 必定執行）
     WB -> WB : 記錄 lastWriteback；writebackInProgress = false
     WB -> BC : 推送老師 view（export.writeback.last）
   end
   BC -> TUI2 : 2 秒內顯示最後一次寫回結果
-  API --> TUI : 200 WritebackResult（成功、失敗原因，或已寫入／未寫入清單）
+  API --> TUI : 200 WritebackResult（成功、失敗原因，或已寫入／未寫入清單）；\n非預期例外為 500 WRITEBACK_INTERNAL_ERROR
 end
 note right of GW
   錯誤訊息不含金鑰內容、金鑰路徑或 Google 原始錯誤；
@@ -120,7 +124,7 @@ else 老師確認
     API --> TUI : 錯誤訊息
   else 已結束或結果已公布
     RS -> RS : 清除題目與匯入來源、提交與順位（序號歸零）、\n判定與標記（解除鎖定）、匯出紀錄（中間不 await）
-    RS -> Phase : restart()（restart_from_ended／restart_from_published → 準備中）
+    RS -> Phase : restart_transition()（restart_from_ended／restart_from_published → 準備中）
     RS -> BC : phase_changed（PREPARING）→ 所有老師與學生
     RS -> BC : questions_updated（summary 為 null）→ 只送老師
     RS -> BC : view_updated（ViewProjector.project）→ 所有老師與學生

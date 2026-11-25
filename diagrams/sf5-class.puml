@@ -18,7 +18,7 @@ package "子功能 1、2、3＋4（沿用）" #F5F5F5 {
   }
   class ActivityPhaseManager <<活動階段管理>> {
     +currentPhase(): ActivityPhase
-    +restart(): PhaseChangeResult（新增：已結束／結果已公布 → 準備中）
+    +restartTransition(): PhaseChangeNotice（新增：已結束／結果已公布 → 準備中；呼叫者須已持鎖）
   }
   class AppState <<活動狀態儲存>> {
     +activityLock: asyncio.Lock
@@ -78,7 +78,7 @@ package "子功能 1、2、3＋4（沿用）" #F5F5F5 {
 
 note bottom of ActivityPhaseManager
   由 005 修訂：「結果已公布」不再是終止階段。
-  restart：已結束／結果已公布 → 準備中；
+  restartTransition（程式名稱 restart_transition）：已結束／結果已公布 → 準備中；
   準備中、搶答中拒絕（只有搶答結束後才能重新開始）。
   只能由老師觸發（API 層檢查），在 activityLock 內完成
 end note
@@ -102,7 +102,8 @@ note right of CsvExporter
   → 前置單引號（無數字例外；先防注入、再引號）。
   檔名 搶答結果_YYYYMMDD-HHmmss.csv（filename* UTF-8），
   備援 quiz-results_YYYYMMDD-HHmmss.csv（filename）。
-  鎖內取確認結果快照，鎖外組檔；可與寫回並行。
+  鎖內取確認結果快照並記錄 csvExportedAt（取得快照時記錄），
+  鎖外組檔；可與寫回並行。
   不含試算表 ID、金鑰、連線身分、題目敘述
 end note
 
@@ -202,6 +203,7 @@ enum WritebackErrorCode <<寫回開始後的結果錯誤（200 ＋ WritebackResu
   LAYOUT_CHANGED : 版面已改變（附不符題號）
   SHEETS_UNAVAILABLE : 暫時無法連線
   WRITE_INTERRUPTED : 寫入中斷（附已寫入／未寫入清單）
+  WRITEBACK_INTERNAL_ERROR : 寫回時發生未預期的錯誤，未確認是否已寫入（HTTP 500；記錄為 INTERRUPTED）
 }
 
 class WritebackResult <<寫回結果>> {
@@ -281,7 +283,7 @@ RestartService --> ResultDecisionBook : clear()
 RestartService --> ActivityExportState : clear()
 RestartService ..> SessionRegistry : 不修改（學生留在原組別，身分有效）
 RestartService ..> GroupRegistry : 不修改（保留組別設定）
-RestartService --> ActivityPhaseManager : restart()（已結束／結果已公布 → 準備中）
+RestartService --> ActivityPhaseManager : restartTransition()（已結束／結果已公布 → 準備中）
 RestartService --> PhaseBroadcaster : phase_changed（全部）→\nquestions_updated(null)（老師）
 RestartService --> ViewProjector : view_updated（全部；學生為準備中）
 RestartService ..> ExportErrorCode : RESTART_NOT_ALLOWED／RESTART_BLOCKED

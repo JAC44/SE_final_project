@@ -84,7 +84,7 @@
 | `question_count`、`cell_count` | `int` | 計畫中的題數與格數 |
 | `written_cells` | `list[str]` | `工作表!儲存格`；SUCCEEDED 時等於全部；INTERRUPTED 時為重讀確認相同者 |
 | `unwritten_cells` | `list[str]` | FAILED 時等於全部；INTERRUPTED 時為未確認者 |
-| `error_code` | `str \| None` | `KEY_NOT_CONFIGURED`、`SPREADSHEET_NOT_FOUND`、`NO_ACCESS`、`EDIT_PERMISSION_REQUIRED`、`LAYOUT_CHANGED`、`SHEETS_UNAVAILABLE`、`WRITE_INTERRUPTED` |
+| `error_code` | `str \| None` | `KEY_NOT_CONFIGURED`、`SPREADSHEET_NOT_FOUND`、`NO_ACCESS`、`EDIT_PERMISSION_REQUIRED`、`LAYOUT_CHANGED`、`SHEETS_UNAVAILABLE`、`WRITE_INTERRUPTED`、`WRITEBACK_INTERNAL_ERROR`（非預期例外：`status = INTERRUPTED`、`written_cells = []`、`unwritten_cells` 為全部） |
 | `message` | `str \| None` | 固定訊息原文（contracts/http-api.md），不含金鑰、路徑或 Google 原始錯誤 |
 | `service_account_email` | `str \| None` | 只在 `EDIT_PERMISSION_REQUIRED`、`NO_ACCESS` 時提供 |
 | `mismatches` | `list[LayoutMismatch]` | 只在 `LAYOUT_CHANGED` |
@@ -99,7 +99,7 @@
 
 | 欄位 | 型別 | 說明 |
 |------|------|------|
-| `csv_exported_at` | `datetime \| None` | 本場最後一次匯出 CSV 的時間 |
+| `csv_exported_at` | `datetime \| None` | 本場最後一次匯出 CSV 的時間；在持鎖取得確認結果快照時記錄 |
 | `writeback_in_progress` | `bool` | 只在持有 `activity_lock` 時設定或清除（research R1） |
 | `last_writeback` | `WritebackResult \| None` | 本場最後一次寫回結果 |
 | `last_success_at` | `datetime \| None` | 本場最後一次 SUCCEEDED 的時間 |
@@ -114,7 +114,7 @@
 | `SubmissionBook` | 新增 `clear()`：清除所有提交，`next_seq` 回到 1 |
 | `ResultDecisionBook` | 新增 `clear()`：清除所有判定並解除 `_locked` |
 | `TRANSITIONS`（`domain/phase.py`） | 新增 `restart_from_ended`、`restart_from_published` |
-| `ActivityPhaseManager` | 新增 `restart()`，由 `RestartService` 在鎖內呼叫的轉換邏輯（不另外取鎖） |
+| `ActivityPhaseManager` | 新增 `restart_transition()`，由 `RestartService` 在鎖內呼叫的轉換邏輯（不另外取鎖；無對應轉換 → `RESTART_NOT_ALLOWED`） |
 | `SheetsGateway` Protocol | 新增 `write_values(ref, writes)`；`FakeSheetsGateway` 同步擴充（research R5） |
 | `ViewProjector` | 老師 RESULT_PUBLISHED view 新增 `export` 區塊（contracts/websocket.md） |
 | `PhaseBroadcaster` | 新增 `broadcast_questions_cleared()`：送老師 `questions_updated` 且 `summary: null` |

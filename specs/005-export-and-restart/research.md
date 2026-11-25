@@ -108,7 +108,7 @@
 ## R9. 錯誤代碼
 
 **決定**：新增於 `backend/app/errors.py` 的 `ERROR_TABLE`（訊息原文見 `contracts/http-api.md`）：
-`RESULT_NOT_PUBLISHED`、`WRITEBACK_IN_PROGRESS`、`NOTHING_TO_WRITE`、`RESTART_NOT_ALLOWED`、`RESTART_BLOCKED`。
+`RESULT_NOT_PUBLISHED`、`WRITEBACK_IN_PROGRESS`、`NOTHING_TO_WRITE`、`RESTART_NOT_ALLOWED`、`RESTART_BLOCKED`，以及 500 `WRITEBACK_INTERNAL_ERROR`（寫回第二段的非預期例外；同時記錄為結果不明的 `WritebackResult`、清除旗標並推送老師）。
 寫回執行中由 Google 造成的失敗（金鑰未設定、找不到、沒有權限、需要編輯權限、版面改變、無法連線、中斷）**不以 HTTP 錯誤回傳**，而是 `200` ＋ `WritebackResult`（`status = FAILED / INTERRUPTED`、`errorCode`），
 並同樣推送給所有老師分頁（FR-019）。錯誤代碼沿用子功能 2 的 `ImportErrorCode` 名稱（`KEY_NOT_CONFIGURED`、`SPREADSHEET_NOT_FOUND`、`NO_ACCESS`、`EDIT_PERMISSION_REQUIRED`、`SHEETS_UNAVAILABLE`），新增 `LAYOUT_CHANGED`、`WRITE_INTERRUPTED`。
 

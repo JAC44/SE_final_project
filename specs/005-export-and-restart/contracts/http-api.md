@@ -12,6 +12,7 @@
 | `NOTHING_TO_WRITE` | 409 | 沒有需要寫回的題目（所有題目皆為無人答對） | |
 | `RESTART_NOT_ALLOWED` | 409 | 只有搶答結束後才能重新開始 | `phase` |
 | `RESTART_BLOCKED` | 409 | 匯入或寫回進行中，請稍後再試 | |
+| `WRITEBACK_INTERNAL_ERROR` | 500 | 寫回時發生未預期的錯誤，未確認是否已寫入 | |
 
 ## `GET /api/results/export.csv`
 
@@ -24,7 +25,7 @@ Content-Disposition: attachment; filename="quiz-results_20261125-143005.csv"; fi
 Cache-Control: no-store
 ```
 
-- 成功後記錄 `csvExportedAt` 並推送老師 view；可與其他匯出、寫回同時進行。
+- 在持有 `activity_lock` **取得確認結果快照時**記錄 `csvExportedAt`，接著鎖外組檔並推送老師 view；可與其他匯出、寫回同時進行。
 
 ## `GET /api/writeback/plan`
 
@@ -77,6 +78,11 @@ Cache-Control: no-store
 | `FAILED` | `LAYOUT_CHANGED` | 試算表版面已改變，未寫入任何儲存格。請恢復版面後再試 |
 | `FAILED` | `SHEETS_UNAVAILABLE` | 暫時無法連線到 Google Sheets，未寫入任何儲存格，請稍後再試 |
 | `INTERRUPTED` | `WRITE_INTERRUPTED` | 寫入過程中斷，無法確認全部完成。已確認寫入 {n} 格、未確認 {m} 格，請再按一次寫回 |
+| `INTERRUPTED` | `WRITEBACK_INTERNAL_ERROR` | 寫回時發生未預期的錯誤，未確認是否已寫入 |
+
+- **非預期例外**：寫回第二段發生非預期例外時，HTTP 回 500 `WRITEBACK_INTERNAL_ERROR`（錯誤格式，訊息如上，不含例外內容）；
+  同時 `lastWriteback` 記錄為 `status: INTERRUPTED`、`errorCode: WRITEBACK_INTERNAL_ERROR`、`writtenCells: []`、`unwrittenCells` 為全部（結果不明，不重讀），
+  「寫回進行中」旗標清除，並推送給所有老師分頁（老師可再寫回一次）。
 
 訊息不含金鑰內容、金鑰路徑、試算表 ID 或 Google 原始錯誤；`serviceAccountEmail` 只在 `NO_ACCESS`、`EDIT_PERMISSION_REQUIRED` 提供。
 
