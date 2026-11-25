@@ -1,0 +1,95 @@
+# 回歸基準（T001）
+
+在分支 `005-export-and-restart`、**尚未修改任何程式或測試**時建立（HEAD `21c6d7b`，工作目錄乾淨）。T044 以此比對：
+既有測試數量不得減少，新增的測試另計。本文件不記錄任何金鑰、金鑰路徑或環境變數值。
+
+## 基準結果
+
+| 項目 | 指令 | 結果 |
+|------|------|------|
+| 後端測試 | `cd backend; uv run pytest -q` | **722 passed**（49 個測試檔） |
+| 前端測試 | `cd frontend; npm test` | **195 passed**（21 個測試檔） |
+| 前端建置 | `cd frontend; npm run build` | 通過（含 `tsc` 型別檢查） |
+
+## 基準：各測試檔的測試數量
+
+後端（49 個檔，共 722）：
+
+| 測試檔 | 數量 | 測試檔 | 數量 |
+|--------|------|--------|------|
+| `tests/api/test_activity.py` | 7 | `tests/unit/test_phase_manager.py` | 6 |
+| `tests/api/test_answers_api.py` | 25 | `tests/unit/test_question_descriptions.py` | 71 |
+| `tests/api/test_auth.py` | 8 | `tests/unit/test_question_descriptions_performance.py` | 1 |
+| `tests/api/test_groups.py` | 7 | `tests/unit/test_question_summary_descriptions.py` | 6 |
+| `tests/api/test_import_errors.py` | 22 | `tests/unit/test_result_decisions.py` | 19 |
+| `tests/api/test_key_not_configured.py` | 18 | `tests/unit/test_service_account.py` | 13 |
+| `tests/api/test_no_cookies.py` | 2 | `tests/unit/test_session_registry.py` | 6 |
+| `tests/api/test_no_secrets_leak.py` | 3 | `tests/unit/test_spreadsheet_model.py` | 52 |
+| `tests/api/test_question_descriptions_api.py` | 5 | `tests/unit/test_submission_concurrency.py` | 10 |
+| `tests/api/test_questions_api.py` | 9 | `tests/unit/test_submission_service.py` | 29 |
+| `tests/api/test_refresh_consistency.py` | 11 | `tests/unit/test_text_length.py` | 26 |
+| `tests/api/test_results_api.py` | 26 | `tests/unit/test_view_projector.py` | 55 |
+| `tests/api/test_students_join.py` | 9 | `tests/ws/test_kicked.py` | 2 |
+| `tests/api/test_view_isolation_http.py` | 31 | `tests/ws/test_phase_broadcast.py` | 2 |
+| `tests/unit/test_activity_lock_race.py` | 3 | `tests/ws/test_question_descriptions_ws.py` | 3 |
+| `tests/unit/test_answer_domain.py` | 21 | `tests/ws/test_question_release.py` | 5 |
+| `tests/unit/test_google_sheets_errors.py` | 27 | `tests/ws/test_questions_updated.py` | 3 |
+| `tests/unit/test_group.py` | 4 | `tests/ws/test_result_push.py` | 4 |
+| `tests/unit/test_group_registry.py` | 12 | `tests/ws/test_student_channel.py` | 5 |
+| `tests/unit/test_guided_notes_parser.py` | 80 | `tests/ws/test_submission_push.py` | 4 |
+| `tests/unit/test_import_in_progress_flag.py` | 7 | `tests/ws/test_teacher_board.py` | 3 |
+| `tests/unit/test_import_service.py` | 5 | `tests/ws/test_teacher_snapshot.py` | 1 |
+| `tests/unit/test_import_vs_open_answering_race.py` | 10 | `tests/ws/test_view_isolation_reconnect.py` | 28 |
+| `tests/unit/test_phase.py` | 7 | `tests/ws/test_view_isolation_ws.py` | 4 |
+| | | `tests/ws/test_ws_channel.py` | 5 |
+
+前端（21 個檔，共 195）：
+
+| 測試檔 | 數量 | 測試檔 | 數量 |
+|--------|------|--------|------|
+| `src/features/answer-board/AnswerBoard.test.tsx` | 7 | `src/features/student-join/StudentJoinPage.test.tsx` | 3 |
+| `src/features/answer-board/ResultConfirmationPanel.test.tsx` | 12 | `src/features/teacher-auth/TeacherLoginPage.test.tsx` | 2 |
+| `src/features/answer-board/noUnsafeHtmlAnswering.test.ts` | 17 | `src/features/teacher-console/GroupPanel.test.tsx` | 10 |
+| `src/features/question-import/QuestionDescriptionDom.test.tsx` | 2 | `src/features/teacher-console/PhaseControls.test.tsx` | 5 |
+| `src/features/question-import/QuestionDescriptions.test.tsx` | 19 | `src/session/kicked.test.tsx` | 2 |
+| `src/features/question-import/QuestionImportPanel.test.tsx` | 35 | `src/shared/components/PublishedResults.test.tsx` | 8 |
+| `src/features/question-import/noUnsafeHtml.test.ts` | 2 | `src/shared/text/graphemeLength.test.ts` | 21 |
+| `src/features/student-activity/AnsweringView.test.tsx` | 16 | `src/sync/PhaseSyncClient.test.ts` | 8 |
+| `src/features/student-activity/AwaitingConfirmation.test.tsx` | 4 | `src/sync/viewSync.test.ts` | 9 |
+| `src/features/student-activity/StudentActivityPage.test.tsx` | 2 | `src/test/noBrowserStorage.test.tsx` | 3 |
+| `src/features/student-activity/StudentQuestions.test.tsx` | 8 | | |
+
+## T1、T2 修訂前紀錄（供 T044 比對）
+
+檔案：`backend/tests/unit/test_phase.py`（共 7 個測試；其餘 5 個不修改）。
+
+| # | 原本的測試名稱 | 原斷言摘要 |
+|---|----------------|------------|
+| T1 | `test_only_three_transitions` | `set(TRANSITIONS) == {"open_answering", "end_answering", "publish_result"}`；轉換對 `{(t.source, t.target)}` `==` 恰為 `(PREPARING, ANSWERING)`、`(ANSWERING, ENDED)`、`(ENDED, RESULT_PUBLISHED)` 三組 |
+| T2 | `test_result_published_is_terminal` | `assert not any(P.RESULT_PUBLISHED.can_transition_to(p) for p in P)`（「結果已公布」沒有任何出邊） |
+
+不修改的其他測試：`test_open_answering_requires_questions_guard`、`test_preparing_cannot_jump_to_ended`、`test_ended_cannot_return_to_answering`、`test_valid_transitions_allowed`、`test_display_names`。
+
+## 紅燈紀錄
+
+先建立只含簽名或 `raise NotImplementedError("T005"／"T013")` 的暫時樁（`domain/export.py`、`export_state.py`、`restart.py`、各 `clear()`、`broadcast_questions_cleared`，並掛在 `AppState`），
+再第一次執行，所以失敗原因是「功能未實作」而不是匯入錯誤。
+
+| 任務 | 測試群組 | 第一次執行的結果 | 失敗原因 |
+|------|----------|------------------|----------|
+| T004 | `test_service_account_scopes.py`（T002） | **9 passed（本來就綠燈）** | 正向測試通過是預期的（`SCOPES` 本來就含讀寫範圍）；反向測試通過代表唯讀範圍被正確判為失敗。以 T002 反向突變證明測得到，見下方 |
+| T004 | `test_clear_and_export_state.py`（T003） | 18 failed、3 passed（共 21） | `NotImplementedError: T005` ×6（各 `clear()`）、`DID NOT RAISE FrozenInstanceError` ×6（暫時樁不是 frozen）、`DID NOT RAISE ValueError`（不變式）、`WritebackStatus` 缺 `INTERRUPTED`、暫時樁 `ActivityExportState` 沒有 `csv_exported_at` 等屬性；通過的 3 個是「欄位順序」「ExportRow 可為空值」「WriteOutcomeUnknown 是例外」守門測試 |
+| T011 | T1、T2（`test_phase.py`，T007） | 2 failed、5 passed | T1：`{3 個動作} == {5 個動作}`（轉換表尚無重新開始）；T2：`set() == {PREPARING}`（「結果已公布」尚無出邊） |
+| T011 | `test_restart_service.py`（T008） | 16 failed（全部） | `NotImplementedError: T013` ×11；暫時樁 `export_state` 沒有 `csv_exported_at` 屬性 ×4（`AttributeError`）；`assert 0 == 1` ×1（rank 重新從 1） |
+| T011 | `test_restart_api.py`（T009） | 15 failed（全部；之後為了加強組別檢查又新增 1 個，共 16） | 全部 `404 Not Found`：`POST /api/activity/phase/restart` 不存在 |
+| T011 | `test_restart_push.py`（T010） | 7 failed（全部） | 重新開始端點 404；`3.0 秒內沒有收到 WebSocket 訊息`；`'RESULT_PUBLISHED' == 'PREPARING'` |
+
+## 階段 1 完成後的結果（T001–T014）
+
+| 項目 | 基準 | 階段 1 完成後 |
+|------|------|----------------|
+| 後端測試 | 722 passed | **791 passed**（新增 69 個，無任何新的紅燈） |
+| 既有測試的修訂 | — | 只有 T1、T2（`backend/tests/unit/test_phase.py`），皆加註 `# 由 005 修訂`；其他 5 個測試一行未改 |
+| 前端 | 195 passed | 未動（階段 1 只驗證後端） |
+
+階段 1 新增的測試檔：`test_service_account_scopes.py`（9）、`test_clear_and_export_state.py`（21）、`test_restart_service.py`（16）、`test_restart_api.py`（16）、`test_restart_push.py`（7）。

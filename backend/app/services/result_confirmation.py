@@ -60,6 +60,11 @@ class ResultDecisionBook:
     def lock(self) -> None:
         self._locked = True
 
+    def clear(self) -> None:
+        """清除所有判定並解除鎖定（重新開始時呼叫；只能在持有 activity_lock 時呼叫）。"""
+        self._by_question = {}
+        self._locked = False
+
 
 class ResultConfirmationService:
     def __init__(self, state: "AppState"):

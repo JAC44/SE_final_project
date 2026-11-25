@@ -38,20 +38,20 @@
 
 ## Phase 1: Setup
 
-- [ ] T001 建立 `specs/005-export-and-restart/regression-baseline.md`：在尚未修改任何程式或測試時執行 `cd backend; uv run pytest -q`、`cd frontend; npm test`、`cd frontend; npm run build`，記錄 HEAD、總數與每個測試檔的數量（後端、前端各一張表）；另建「T1、T2 修訂前紀錄」表，記下兩個測試原本的名稱與斷言摘要，供 T044 比對；不記錄任何金鑰、金鑰路徑或環境變數值
+- [x] T001 建立 `specs/005-export-and-restart/regression-baseline.md`：在尚未修改任何程式或測試時執行 `cd backend; uv run pytest -q`、`cd frontend; npm test`、`cd frontend; npm run build`，記錄 HEAD、總數與每個測試檔的數量（後端、前端各一張表）；另建「T1、T2 修訂前紀錄」表，記下兩個測試原本的名稱與斷言摘要，供 T044 比對；不記錄任何金鑰、金鑰路徑或環境變數值
 
 ---
 
 ## Phase 2: Foundational（所有 User Story 的前置）
 
-- [ ] T002 [P] 撰寫 `backend/tests/unit/test_service_account_scopes.py`：**檢查 Google 授權範圍**（不可用子字串比對，因為唯讀範圍 `…/spreadsheets.readonly` 也包含 `…/spreadsheets` 這段字串）：
+- [x] T002 [P] 撰寫 `backend/tests/unit/test_service_account_scopes.py`：**檢查 Google 授權範圍**（不可用子字串比對，因為唯讀範圍 `…/spreadsheets.readonly` 也包含 `…/spreadsheets` 這段字串）：
   - **清單元素完全相等**：`"https://www.googleapis.com/auth/spreadsheets" in SCOPES` 以清單元素判斷（`SCOPES` 為 list，不先 join 成字串），且 `not any(s.endswith(".readonly") for s in SCOPES if "spreadsheets" in s)`；
   - **實際傳入的參數值**：以 `tests/fakes/service_account_key.py` 在 `tmp_path` 產生暫存假金鑰檔、monkeypatch 環境變數 `GOOGLE_APPLICATION_CREDENTIALS` 指向它（測試中不出現真實金鑰或真實路徑），並 monkeypatch `google.oauth2.service_account.Credentials.from_service_account_file` 攔截呼叫；呼叫 `ServiceAccountConfig.from_env()` 後斷言攔截到的 `scopes` 參數**值**含 `"https://www.googleapis.com/auth/spreadsheets"` 元素且沒有 `.readonly` 結尾的試算表範圍（不只是檢查「與 `SCOPES` 為同一物件」）；
   - **反向測試（證明測得到）**：以 monkeypatch 把 `service_account.SCOPES` 暫時換成 `["https://www.googleapis.com/auth/spreadsheets.readonly", "https://www.googleapis.com/auth/drive.metadata.readonly"]`，對同一組檢查函式斷言它回報失敗（例如把檢查寫成 `assert_has_write_scope(scopes)`，反向案例以 `pytest.raises(AssertionError)` 包住）
-- [ ] T003 [P] 撰寫 `backend/tests/unit/test_clear_and_export_state.py`：`QuestionBank.clear()` 後 `current()` 為 `None`、`get_question_count() == 0`；`SubmissionBook.clear()` 後沒有任何提交且下一筆 `RankingService.assign()` 回傳 `(1, 1)`；`ResultDecisionBook.clear()` 後 `all() == []` 且可再 `set()`（解除鎖定）；`ActivityExportState` 初始值與 `clear()` 後皆為 `csv_exported_at=None`、`writeback_in_progress=False`、`last_writeback=None`、`last_success_at=None`；`backend/app/domain/export.py` 的 `ExportRow`、`CellWrite`、`WritebackCell`、`WritebackPlan`、`LayoutMismatch`、`WritebackResult` 為 `frozen` dataclass，`WritebackStatus` 只有 `SUCCEEDED`、`FAILED`、`INTERRUPTED`
-- [ ] T004 執行 T002、T003：T003 應為紅燈；T002 的**正向測試本來就會通過**（目前 `SCOPES` 已含讀寫範圍，若未通過先修正 `SCOPES`），其**反向測試通過**（唯讀範圍被正確判為失敗）才是「測得到」的證明；結果記錄於 regression-baseline.md「紅燈紀錄」
-- [ ] T005 實作：`backend/app/domain/export.py`（欄位依 data-model.md：`ExportRow(question_number, group_code: str | None, cell_index: int | None, answer: str | None, rank: int | None, is_winner: bool, question_decision: str)`、`CellWrite(sheet_name, cell, text)`、`WritebackCell(question_number, cell_index, sheet_name, cell, answer, current_text: str | None)`、`WritebackPlan`、`LayoutMismatch(question_number, reason)`、`WritebackStatus`、`WritebackResult`（不變式：`SUCCEEDED` ⇒ `unwritten_cells == []`；`FAILED` ⇒ `written_cells == []`）、`WriteOutcomeUnknown` 例外）；`backend/app/services/export_state.py` 的 `ActivityExportState`；在 `question_bank.py`、`submission_book.py`、`result_confirmation.py` 新增 `clear()`；`backend/app/state.py` 新增 `export_state`；使 T003 綠燈
-- [ ] T006 [P] 在 `backend/app/errors.py` 的 `ERROR_TABLE` 新增（訊息原文依 contracts/http-api.md）：`RESULT_NOT_PUBLISHED` 409「結果公布後才能匯出或寫回」、`WRITEBACK_IN_PROGRESS` 409「已有寫回正在進行，請稍候」、`NOTHING_TO_WRITE` 409「沒有需要寫回的題目（所有題目皆為無人答對）」、`RESTART_NOT_ALLOWED` 409「只有搶答結束後才能重新開始」、`RESTART_BLOCKED` 409「匯入或寫回進行中，請稍後再試」；既有代碼不變
+- [x] T003 [P] 撰寫 `backend/tests/unit/test_clear_and_export_state.py`：`QuestionBank.clear()` 後 `current()` 為 `None`、`get_question_count() == 0`；`SubmissionBook.clear()` 後沒有任何提交且下一筆 `RankingService.assign()` 回傳 `(1, 1)`；`ResultDecisionBook.clear()` 後 `all() == []` 且可再 `set()`（解除鎖定）；`ActivityExportState` 初始值與 `clear()` 後皆為 `csv_exported_at=None`、`writeback_in_progress=False`、`last_writeback=None`、`last_success_at=None`；`backend/app/domain/export.py` 的 `ExportRow`、`CellWrite`、`WritebackCell`、`WritebackPlan`、`LayoutMismatch`、`WritebackResult` 為 `frozen` dataclass，`WritebackStatus` 只有 `SUCCEEDED`、`FAILED`、`INTERRUPTED`
+- [x] T004 執行 T002、T003：T003 應為紅燈；T002 的**正向測試本來就會通過**（目前 `SCOPES` 已含讀寫範圍，若未通過先修正 `SCOPES`），其**反向測試通過**（唯讀範圍被正確判為失敗）才是「測得到」的證明；結果記錄於 regression-baseline.md「紅燈紀錄」
+- [x] T005 實作：`backend/app/domain/export.py`（欄位依 data-model.md：`ExportRow(question_number, group_code: str | None, cell_index: int | None, answer: str | None, rank: int | None, is_winner: bool, question_decision: str)`、`CellWrite(sheet_name, cell, text)`、`WritebackCell(question_number, cell_index, sheet_name, cell, answer, current_text: str | None)`、`WritebackPlan`、`LayoutMismatch(question_number, reason)`、`WritebackStatus`、`WritebackResult`（不變式：`SUCCEEDED` ⇒ `unwritten_cells == []`；`FAILED` ⇒ `written_cells == []`）、`WriteOutcomeUnknown` 例外）；`backend/app/services/export_state.py` 的 `ActivityExportState`；在 `question_bank.py`、`submission_book.py`、`result_confirmation.py` 新增 `clear()`；`backend/app/state.py` 新增 `export_state`；使 T003 綠燈
+- [x] T006 [P] 在 `backend/app/errors.py` 的 `ERROR_TABLE` 新增（訊息原文依 contracts/http-api.md）：`RESULT_NOT_PUBLISHED` 409「結果公布後才能匯出或寫回」、`WRITEBACK_IN_PROGRESS` 409「已有寫回正在進行，請稍候」、`NOTHING_TO_WRITE` 409「沒有需要寫回的題目（所有題目皆為無人答對）」、`RESTART_NOT_ALLOWED` 409「只有搶答結束後才能重新開始」、`RESTART_BLOCKED` 409「匯入或寫回進行中，請稍後再試」；既有代碼不變
 
 **Checkpoint**：T002、T003 綠燈；既有測試仍全部通過。
 
@@ -65,23 +65,23 @@
 
 ### Tests（先寫，確認紅燈）
 
-- [ ] T007 [US3] 依上方修訂清單修訂 **T1、T2**（`backend/tests/unit/test_phase.py`），各加 `# 由 005 修訂：新增重新開始轉換（specs/005 FR-021）`；斷言維持 `==` 完全相等或更嚴格；其他測試函式一行不改
-- [ ] T008 [P] [US3] 撰寫 `backend/tests/unit/test_restart_service.py`（`pytest.mark.anyio`，以既有 helper 完成一場活動）：
+- [x] T007 [US3] 依上方修訂清單修訂 **T1、T2**（`backend/tests/unit/test_phase.py`），各加 `# 由 005 修訂：新增重新開始轉換（specs/005 FR-021）`；斷言維持 `==` 完全相等或更嚴格；其他測試函式一行不改
+- [x] T008 [P] [US3] 撰寫 `backend/tests/unit/test_restart_service.py`（`pytest.mark.anyio`，以既有 helper 完成一場活動）：
   - **階段限制**：PREPARING、ANSWERING → `RESTART_NOT_ALLOWED`（附 `phase`），狀態完全不變；ENDED、RESULT_PUBLISHED → 成功回到 PREPARING；
   - **清除**：題庫（含試算表 ID 與版面）、所有提交、判定（含改選與標記）、匯出紀錄全部清空；之後匯入新題庫、開啟搶答並送出，**rank 與 received_seq 都重新從 1 開始**；判定可重新建立（已解除鎖定）；
   - **保留**：重新開始前先新增、改名、移除組別，重新開始後 `group_registry` 清單與名稱完全相同；老師與學生的 session 物件、token、`group_code`、WebSocket 參考都不變；
   - **互斥**：`import_service` 的「匯入進行中」為 True 時 → `RESTART_BLOCKED`；`export_state.writeback_in_progress` 為 True 時 → `RESTART_BLOCKED`；兩者皆不改變狀態；
   - **兩個分頁同時重新開始只成功一次**：以 `asyncio.gather` 同時呼叫兩次，恰 1 次成功、另 1 次 `RESTART_NOT_ALLOWED` 且 `phase == "PREPARING"`；重複 50 次皆成立；
   - **原子性**：以 monkeypatch 讓推送時檢查狀態，斷言推送前所有清除與轉換已完成（不會看到半清空狀態）
-- [ ] T009 [P] [US3] 撰寫 `backend/tests/api/test_restart_api.py`：`POST /api/activity/phase/restart` 的 200 `{"accepted": true, "phase": "PREPARING"}`、409 `RESTART_NOT_ALLOWED`（PREPARING、ANSWERING，附 `phase`）、409 `RESTART_BLOCKED`；學生 403 `FORBIDDEN`、無 token 401；重新開始後 `GET /api/questions/import-status` 的 `current` 為 `null`；**學生以原 token 呼叫 `GET /api/view` 仍為 200**，view 完全等於 `{"role": "student", "phase": "PREPARING", "group": <原組別>}`
-- [ ] T010 [P] [US3] 撰寫 `backend/tests/ws/test_restart_push.py`：2 個老師、3 個學生連線，重新開始後在 2 秒內——老師依序收到 `phase_changed`（PREPARING）→ `questions_updated`（`summary` 為 `null`）→ `view_updated`；學生依序收到 `phase_changed` → `view_updated`（view 完全等於準備中結構），**沒有** `kicked`、`questions_updated`，連線未關閉（之後送 `ping` 下一則為 `pong`）；重新開始被拒絕時沒有任何推送
-- [ ] T011 [US3] 執行 T007–T010 確認紅燈
+- [x] T009 [P] [US3] 撰寫 `backend/tests/api/test_restart_api.py`：`POST /api/activity/phase/restart` 的 200 `{"accepted": true, "phase": "PREPARING"}`、409 `RESTART_NOT_ALLOWED`（PREPARING、ANSWERING，附 `phase`）、409 `RESTART_BLOCKED`；學生 403 `FORBIDDEN`、無 token 401；重新開始後 `GET /api/questions/import-status` 的 `current` 為 `null`；**學生以原 token 呼叫 `GET /api/view` 仍為 200**，view 完全等於 `{"role": "student", "phase": "PREPARING", "group": <原組別>}`
+- [x] T010 [P] [US3] 撰寫 `backend/tests/ws/test_restart_push.py`：2 個老師、3 個學生連線，重新開始後在 2 秒內——老師依序收到 `phase_changed`（PREPARING）→ `questions_updated`（`summary` 為 `null`）→ `view_updated`；學生依序收到 `phase_changed` → `view_updated`（view 完全等於準備中結構），**沒有** `kicked`、`questions_updated`，連線未關閉（之後送 `ping` 下一則為 `pong`）；重新開始被拒絕時沒有任何推送
+- [x] T011 [US3] 執行 T007–T010 確認紅燈
 
 ### Implementation
 
-- [ ] T012 [US3] 在 `backend/app/domain/phase.py` 的 `TRANSITIONS` 新增 `restart_from_ended`（ENDED → PREPARING）與 `restart_from_published`（RESULT_PUBLISHED → PREPARING）；在 `backend/app/services/phase_manager.py` 新增「在已持有鎖時呼叫」的 `ActivityPhaseManager.restart_transition()`（data-model.md 與 sf5-class 使用同一名稱）（依目前階段選擇轉換、無對應轉換 → `RESTART_NOT_ALLOWED`），不另外取鎖；`open_answering`、`end_answering`、`publish_result` 行為不變
-- [ ] T013 [US3] 實作 `backend/app/services/restart.py` 的 `RestartService.restart()`：一次 `async with activity_lock` 內依 research R8：階段檢查 → 匯入或寫回進行中檢查 → `question_bank.clear()`、`submission_book.clear()`、`decision_book.clear()`、`export_state.clear()`（之間不 `await`）→ `restart_transition()` → `broadcaster.broadcast(notice)` → `broadcaster.broadcast_questions_cleared()`（新增於 `backend/app/services/broadcaster.py`：只送老師 `{"type": "questions_updated", "summary": null}`）→ `answer_broadcaster.push_views(all_sessions())`；不呼叫 `group_registry`、不移除任何 session；`backend/app/state.py` 建立 `restart_service`
-- [ ] T014 [US3] 在 `backend/app/api/routers/activity.py` 新增 `POST /api/activity/phase/restart`（`require_teacher`，回 `PhaseChangeResponse`）；執行 T007–T010 與全部既有測試至綠燈
+- [x] T012 [US3] 在 `backend/app/domain/phase.py` 的 `TRANSITIONS` 新增 `restart_from_ended`（ENDED → PREPARING）與 `restart_from_published`（RESULT_PUBLISHED → PREPARING）；在 `backend/app/services/phase_manager.py` 新增「在已持有鎖時呼叫」的 `ActivityPhaseManager.restart_transition()`（data-model.md 與 sf5-class 使用同一名稱）（依目前階段選擇轉換、無對應轉換 → `RESTART_NOT_ALLOWED`），不另外取鎖；`open_answering`、`end_answering`、`publish_result` 行為不變
+- [x] T013 [US3] 實作 `backend/app/services/restart.py` 的 `RestartService.restart()`：一次 `async with activity_lock` 內依 research R8：階段檢查 → 匯入或寫回進行中檢查 → `question_bank.clear()`、`submission_book.clear()`、`decision_book.clear()`、`export_state.clear()`（之間不 `await`）→ `restart_transition()` → `broadcaster.broadcast(notice)` → `broadcaster.broadcast_questions_cleared()`（新增於 `backend/app/services/broadcaster.py`：只送老師 `{"type": "questions_updated", "summary": null}`）→ `answer_broadcaster.push_views(all_sessions())`；不呼叫 `group_registry`、不移除任何 session；`backend/app/state.py` 建立 `restart_service`
+- [x] T014 [US3] 在 `backend/app/api/routers/activity.py` 新增 `POST /api/activity/phase/restart`（`require_teacher`，回 `PhaseChangeResponse`）；執行 T007–T010 與全部既有測試至綠燈
 
 ## ✋ 檢查點 1（階段 1 結束）
 

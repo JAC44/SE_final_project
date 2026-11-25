@@ -17,6 +17,10 @@ class QuestionBank:
         """整批替換（單一指派，無部分狀態）。只能在持有 AppState.activity_lock 時呼叫。"""
         self._current = imp
 
+    def clear(self) -> None:
+        """清除目前匯入（題目、試算表 ID、版面）。只能在持有 AppState.activity_lock 時呼叫。"""
+        self._current = None
+
     def current(self) -> GuidedNotesImport | None:
         return self._current
 
