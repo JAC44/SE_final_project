@@ -168,29 +168,38 @@ backend/
 └── tests/
     ├── fakes/fake_sheets_gateway.py # 修改：寫入、失敗模式、版面變更
     ├── unit/
-    │   ├── test_csv_export.py           # 欄位、排序、無人答對、BOM、引號、防注入（csv-format.md 全部案例）
-    │   ├── test_writeback_layout.py     # 版面比對各項不符原因
-    │   ├── test_writeback_service.py    # 計畫、成功、各種失敗、中斷後重讀、冪等、RAW 不加單引號
-    │   ├── test_writeback_locking.py    # Google 期間不持鎖、旗標、與重新開始互斥
-    │   ├── test_restart_service.py      # 階段限制、清除與保留、原子性、並發只一次
-    │   └── test_phase.py                # 由 005 修訂（T1、T2）
+    │   ├── test_service_account_scopes.py   # 授權範圍含 spreadsheets 讀寫、不是 readonly
+    │   ├── test_clear_and_export_state.py   # clear() 與 ActivityExportState、domain/export.py
+    │   ├── test_csv_export.py               # 欄位、排序、無人答對、BOM、引號、防注入（csv-format.md 全部案例）、檔名
+    │   ├── test_fake_sheets_gateway_write.py
+    │   ├── test_google_sheets_write.py      # batchUpdate、RAW、錯誤對應、WriteOutcomeUnknown
+    │   ├── test_writeback_layout.py         # 版面比對各項不符原因
+    │   ├── test_writeback_service.py        # 計畫、成功、各種失敗、中斷後重讀、冪等、RAW 不加單引號
+    │   ├── test_writeback_locking.py        # Google 期間不持鎖、旗標、同時寫回、與重新開始互斥
+    │   ├── test_restart_service.py          # 階段限制、清除與保留、原子性、並發只一次
+    │   └── test_phase.py                    # 由 005 修訂（T1、T2）
     ├── api/
-    │   ├── test_export_api.py           # CSV 端點、標頭與檔名、權限與階段
-    │   ├── test_writeback_api.py
-    │   └── test_restart_api.py
+    │   ├── test_export_api.py               # CSV 端點、標頭與檔名、權限與階段
+    │   ├── test_writeback_api.py            # 含學生在各階段各通道都拿不到 export 區塊
+    │   ├── test_restart_api.py
+    │   └── test_export_formats.py           # 單題版、格式變化版
     └── ws/
-        ├── test_restart_push.py         # 學生收到準備中 view、不被踢、token 有效；老師 questions_updated(null)
-        └── test_export_isolation.py     # 學生在任何通道都拿不到 export 區塊
+        ├── test_restart_push.py             # 學生收到準備中 view、不被踢、token 有效；老師 questions_updated(null)
+        └── test_writeback_push.py
 
 frontend/src/
 ├── api/types.ts                                 # 修改：export 區塊、WritebackPlan/Result、questions_updated summary 可為 null
 ├── api/http.ts                                  # 修改：downloadCsv、getWritebackPlan、postWriteback、postRestart
 ├── sync/PhaseSyncClient.ts                      # 修改：summary null
+├── sync/questionsCleared.test.ts                 # 新增（不修改既有 PhaseSyncClient.test.ts）
+├── features/student-activity/StudentAfterRestart.test.tsx  # 新增
 ├── features/results-export/
-│   ├── ResultsExportPanel.tsx                   # 新增：匯出 CSV、寫回（計畫確認 → 結果）、重新開始（確認）
-│   ├── WritebackPlanDialog.tsx                  # 新增
+│   ├── ResultsExportPanel.tsx                   # 新增：組合下列元件
+│   ├── ExportCsvButton.tsx                      # 新增：fetch ＋ Blob 下載
+│   ├── WritebackPanel.tsx、WritebackPlanDialog.tsx  # 新增：計畫確認 → 進行中 → 結果
+│   ├── RestartButton.tsx                        # 新增：確認提示
 │   ├── downloadFilename.ts                      # 新增：解析 Content-Disposition（filename* 優先）
-│   └── *.test.tsx / *.test.ts
+│   └── *.test.tsx / *.test.ts、noUnsafeHtmlExport.test.ts
 └── features/teacher-console/TeacherConsole.tsx  # 修改：已結束與結果已公布時顯示面板
 ```
 
