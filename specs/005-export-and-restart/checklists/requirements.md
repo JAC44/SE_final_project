@@ -40,6 +40,7 @@
   - 學生維持在原組別、不被踢出（第 3 次驗證時為暫定）；
   - CSV 只列出有送出的組別。
 - 第 4 次驗證（OpenSpec 組確認學生處理）：16/16 通過。學生維持在原本的組別、不被踢回加入畫面，身分（連線與 token）持續有效，收到階段變更與新畫面「準備中」——已與 OpenSpec 組對齊，**目前沒有任何暫定項目**。
+- `/speckit-clarify`（2026-11-25）確認 5 點並寫入 spec，重新驗證仍為 16/16：寫回中斷時列出已寫入／未寫入並可重試、不自動還原（FR-016）；版面比對標準（FR-012）；匯出可並行、寫回單一且不長時間持有共用鎖、重新開始與寫回互斥（FR-018、FR-018a、FR-025）；CSV 檔名 `搶答結果_YYYYMMDD-HHmmss.csv` 與英數備援檔名（FR-009）；防公式注入套用所有文字欄位、無數字例外（FR-007、FR-008）。
 - Dependencies 中的「Google Sheets API／Drive API」為外部系統依賴的名稱（與子功能 2 相同寫法），不視為實作細節。
 - 以合理預設寫入 Assumptions、未標記待釐清的決定：匯出與寫回只在「結果已公布」開放；防公式注入以單引號前置；CSV 不含題目敘述；作答格內文字改變不算版面改變。
 - Items marked incomplete require spec updates before `/speckit-clarify` or `/speckit-plan`
