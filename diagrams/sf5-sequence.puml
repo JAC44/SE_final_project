@@ -1,0 +1,122 @@
+@startuml sf5-sequence
+' 子功能 5 時序圖：匯出 CSV、寫回 Guided Notes、重新開始
+skinparam defaultFontName "Microsoft JhengHei"
+skinparam shadowing false
+skinparam sequenceMessageAlign left
+title 子功能 5 — 時序圖（匯出 CSV、寫回 Guided Notes、重新開始）
+
+actor "老師" as T
+participant "老師前端" as TUI
+participant "其他老師分頁" as TUI2
+actor "學生" as S
+participant "學生前端" as SUI
+participant "API 介面層" as API
+participant "CsvExporter" as Csv
+participant "WritebackService" as WB
+participant "RestartService" as RS
+participant "ActivityPhaseManager" as Phase
+participant "ResultConfirmationService" as Confirm
+participant "GuidedNotesParser" as Parser
+participant "SheetsGateway" as GW
+participant "PhaseBroadcaster" as BC
+participant "Google 試算表" as Sheet
+
+== 1. 匯出 CSV（只在「結果已公布」、只限老師） ==
+T -> TUI : 按「匯出 CSV」
+TUI -> API : 匯出要求（老師 token）
+API -> API : 檢查老師身分（學生、未登入 → 拒絕）
+API -> Csv : export()
+Csv -> Phase : currentPhase()
+alt 不是「結果已公布」
+  Csv --> API : 拒絕「結果公布後才能匯出」
+  API --> TUI : 錯誤訊息
+else 結果已公布
+  Csv -> Confirm : confirmedResults()
+  Csv -> Csv : 建立列：一題 × 一組 × 一個作答格（只列有送出的組）；\n無人送出的題目 1 列；依題目 → 順位 → 作答格排序
+  Csv -> Csv : 以 = + - @ Tab 換行 開頭的值前置單引號；\nCSV 跳脫逗號、引號、換行；UTF-8 ＋ BOM
+  Csv --> API : ExportFile（檔名含日期時間，不含試算表 ID）
+  API --> TUI : 下載檔案
+  Csv -> Csv : 記錄 csvExportedAt（匯出紀錄，重新開始時清除）
+end
+
+== 2. 寫回 Guided Notes ==
+T -> TUI : 按「寫回 Guided Notes」
+TUI -> API : 準備寫回（老師 token）
+API -> WB : preparePlan()
+WB -> Phase : currentPhase() = 結果已公布？
+WB -> Confirm : confirmedResults()（勝出組各格答案）
+WB -> GW : fetchSnapshot(試算表)（讀取目前內容）
+GW -> Sheet : 讀取值與合併範圍
+WB --> API : WritebackPlan（將寫入的格與答案、將被覆蓋的格與目前內容、\n無人答對不寫入的題號）
+API --> TUI : 顯示確認畫面
+alt 老師取消
+  TUI --> T : 不寫入任何內容
+else 老師確認
+  TUI -> API : 執行寫回（老師 token）
+  API -> WB : execute()
+  WB -> WB : 寫回進行中？（是 → WRITEBACK_IN_PROGRESS）；設為進行中
+  WB -> GW : ensureEditable(試算表)
+  alt 金鑰未設定／找不到試算表／沒有權限／需要編輯權限／無法連線
+    WB --> API : FAILED ＋ 錯誤代碼（未寫入任何儲存格）
+  else 有編輯權限
+    WB -> GW : fetchSnapshot(試算表)（寫入前重讀）
+    WB -> Parser : parse(snapshot)
+    WB -> WB : 與匯入時的版面逐題比對\n（工作表、表頭、題號位置、作答格位置）
+    alt 任一題不符
+      WB --> API : FAILED ＋ LAYOUT_CHANGED ＋ 不符題號與原因（未寫入任何儲存格）
+    else 版面相同
+      WB -> GW : writeValues(勝出答案：依匯入時記錄的作答格，題內順序對應；\n無人答對的題目不寫；純文字寫入)
+      GW -> Sheet : 一次寫入全部儲存格
+      alt 全部寫入
+        GW --> WB : WriteOutcome（全部已寫入）
+        WB --> API : SUCCEEDED（n 題、m 格、完成時間）
+      else 寫入中斷、無法確認結果
+        GW --> WB : WriteOutcome（已寫入／未確認的格）
+        WB --> API : INTERRUPTED ＋ 已寫入與未寫入清單
+      end
+    end
+  end
+  WB -> WB : 記錄 lastWriteback；解除進行中
+  WB -> BC : 推送寫回結果（只送老師）
+  BC -> TUI2 : 2 秒內顯示最後一次寫回結果
+  API --> TUI : 顯示結果（成功、失敗原因，或已寫入／未寫入清單）
+end
+note right of GW
+  錯誤訊息不含金鑰內容、金鑰路徑或 Google 原始錯誤；
+  沒有編輯權限時附服務帳戶 email
+end note
+
+== 3. 重新開始（只在「已結束」「結果已公布」，只限老師） ==
+note over TUI
+  準備中、搶答中時「重新開始」按鈕不可用
+end note
+T -> TUI : 按「重新開始」
+TUI --> T : 確認提示（一則）：將清除題目與匯入來源、作答、\n判定與標記、順位、匯出紀錄；「此操作無法復原」
+alt 老師取消
+  TUI --> T : 階段與資料都不變
+else 老師確認
+  TUI -> API : 重新開始（老師 token）
+  API -> RS : restart()
+  RS -> RS : 匯入或寫回進行中？（是 → 拒絕）
+  RS -> RS : 取得 activityLock
+  RS -> Phase : currentPhase()
+  alt 準備中或搶答中
+    RS --> API : 拒絕「只有搶答結束後才能重新開始」（階段與資料不變）
+    API --> TUI : 錯誤訊息
+  else 已結束或結果已公布
+    RS -> RS : 清除題目與匯入來源、提交與順位、判定與標記、匯出紀錄
+    RS -> Phase : restart()（→ 準備中）
+    RS -> BC : 階段變更 → 所有老師與學生
+    BC -> TUI : 準備中、空題庫；組別清單與名稱不變
+    BC -> TUI2 : 同上（老師維持登入）
+    BC -> SUI : 階段變更與新 view：準備中、沒有題目\n（不含上一場的答案或結果）
+    SUI --> S : 2 秒內顯示「準備中」（老師正在準備題目）；\n仍在原組別、不被踢出，身分與 token 有效（已與 OpenSpec 組對齊）
+    API --> TUI : 完成
+  end
+  RS -> RS : 釋放 activityLock
+end
+note over RS
+  與階段切換、組別管理、匯入、寫回、判定互斥；不會留下半清空的狀態。
+  兩個老師分頁同時重新開始只執行一次，另一個因已是「準備中」被拒絕
+end note
+@enduml
