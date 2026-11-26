@@ -125,7 +125,7 @@ async def test_reimport_replaces_everything_without_leftovers(state):
     await state.import_service.import_from(LINK)
     assert state.question_bank.get_question_count() == 4
     assert state.question_bank.answer_cells_of("5") == []
-    assert [a.cell for a in state.question_bank.answer_cells_of("2")] == ["G8", "G9"]
+    assert [a.cell for a in state.question_bank.answer_cells_of("2")] == ["H8", "H9"]  # 由 005 修訂：原為 G8、G9（標號）
 
 
 async def test_import_service_and_phase_manager_share_the_same_lock(state):

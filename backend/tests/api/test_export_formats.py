@@ -119,16 +119,18 @@ def test_group_sample_writes_the_top_left_of_merged_answer_cells_in_question_ord
     r = client.post("/api/writeback", headers=bearer(teacher))
     assert r.status_code == 200 and r.json()["status"] == "SUCCEEDED"
     assert writes(gateway) == [
-        ("學習單", "G5", "Group1-1-1"),
-        ("學習單", "G6", "Group1-1-2"),
-        ("學習單", "G8", "Group1-2-1"),
-        ("學習單", "G9", "Group1-2-2"),
+        # 由 005 修訂：題 1、2 的作答格由 G 欄（小題標號）改為 H 欄
+        ("學習單", "H5", "Group1-1-1"),
+        ("學習單", "H6", "Group1-1-2"),
+        ("學習單", "H8", "Group1-2-1"),
+        ("學習單", "H9", "Group1-2-2"),
         ("學習單", "G11", "Group1-3-1"),  # G11:H11 合併：左上角
         ("學習單", "G13", "Group1-4-1"),  # G13:H13 合併：左上角
     ]
     assert cell(gateway, "學習單", "H11") in (None, "") and cell(gateway, "學習單", "H13") in (None, "")
     # 題內順序不互換
-    assert cell(gateway, "學習單", "G5") == "Group1-1-1" and cell(gateway, "學習單", "G6") == "Group1-1-2"
+    assert cell(gateway, "學習單", "H5") == "Group1-1-1" and cell(gateway, "學習單", "H6") == "Group1-1-2"  # 由 005 修訂：原為 G5、G6
+    assert cell(gateway, "學習單", "G5") == "（1）" and cell(gateway, "學習單", "G6") == "（2）"  # 標號保留
 
     rows = csv_rows(client, teacher)
     assert len(rows) == 12  # 6 個作答格 × 2 組

@@ -87,6 +87,10 @@
 
 標註格式沿用子功能 2 補充：`[由 005 修訂](../005-export-and-restart/spec.md)` ＋ 一句說明；測試中加註 `# 由 005 修訂：<原因>`。
 
+### 後續修訂（人工驗證 M5 發現，tasks T049–T056）
+
+題組範本的作答標題 `G4:H4` 合併、題 1、2 每列是「G 欄小題標號＋H 欄空白格」，原解析器把 G 欄當作答格，寫回會覆蓋標號。依 [contracts/changes-to-002.md](./contracts/changes-to-002.md) 修訂子功能 2 的作答格定位（作答欄範圍＋小題標號規則），標註於 002 spec FR-012 等處與 003、005 的相關文件；既有測試只改題組範本題 1、2 的位置斷言（`G5/G6/G8/G9` → `H5/H6/H8/H9`，加註 `# 由 005 修訂`）。`WritebackService`、`verify_layout`、CSV、`ViewProjector` 不用改。
+
 ## Design Blueprint（依 diagrams/）
 
 | 圖中元素 | 實作位置 | 本次變更 |

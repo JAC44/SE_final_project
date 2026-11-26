@@ -122,7 +122,8 @@ class SheetLayout <<工作表版面>> {
   +sheetName: String
   +headerRow: int [0..1]
   +numberColumn: int
-  +answerColumn: int
+  +answerColumn: int（作答欄範圍的最左欄；API 的 answerColumn 不變）
+  +answerEndColumn: int [0..1]（由 005 修訂：範圍結束欄，不含；表頭合併 G4:H4 → I，單欄＝answerColumn + 1）
   +descriptionColumn: int [0..1]（補充：敘述欄，備援時為空）
   +detectedBy: HEADER | FALLBACK
 }
@@ -132,6 +133,9 @@ class GuidedNotesParser <<題號與作答格動態辨識（模組函式 parse + 
   +parseNumber(text: String): int [0..1]
   +classifyHeader(text: String): number | answer [0..1]（不變）
   +isDescriptionHeader(text: String): bool（補充；去除空白後 1～11 字）
+  +isSubLabel(text: String): bool（由 005 修訂：（1）、(a)、（一） 這類小題標號）
+  -answerRangeEnd(表頭列, 作答欄): int（由 005 修訂：表頭合併範圍的結束欄）
+  -targetCol(列, 作答欄, 結束欄): int（由 005 修訂：標號右邊的欄，或最左欄）
   -findHeader(): (表頭列, 題號欄, 作答欄, 敘述欄 [0..1]) [0..1]
   -findFallback(): (起始列, 題號欄, 作答欄) [0..1]
   -rowKind(r, 題號欄): CONTENT | BLANK | SEPARATOR
@@ -156,7 +160,9 @@ note right of GuidedNotesParser
   4. 涵蓋範圍：題號格所在列（含縱向合併）到下一題號之前，
      排除分隔列（橫向合併跨多欄且無內容）與空白列；
      但位於題號格縱向合併範圍內的列一律屬於該題
-  5. 作答格：範圍內作答欄的每個儲存格（合併取左上角），不依內容判斷；
+  5. 作答格（由 005 修訂）：作答欄範圍＝表頭合併範圍（沒合併＝單欄）；範圍內每一列：
+     最左格是合併 → 左上角；最左格是小題標號（（1）、(a)、（一）；1、1. 不算）且右側還有格 →
+     標號右邊緊鄰的格（標號保留）；其他 → 最左格。只看最左格，不看右格內容；
      縱向延續略過，被左側合併蓋過的不是作答格
   6. 敘述（補充）：敘述欄只在表頭列中、題號欄與作答欄之間找「敘述類」表頭格
      （題目／題幹／題目敘述／敘述／問題／題目內容 包含比對；Question／Description／

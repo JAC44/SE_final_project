@@ -225,3 +225,19 @@ T001 → Phase 2（T002–T006）→ US3（T007–T014）→ ✋1
 1. **檢查點 1**：重新開始與階段轉換完成，可在同一次執行中進行多場活動（後端）。
 2. **檢查點 2**：CSV 與寫回後端完成，所有 Google 失敗情境以 `FakeSheetsGateway` 驗證，三份範本皆可匯出與寫回。
 3. **檢查點 3**：前端畫面、既有文件標註、回歸、人工驗證模板與圖表一致性；人工驗證由人完成後才合併。
+
+---
+
+## Phase 7：人工驗證 M5 發現的修訂 — 子功能 2 作答格定位（T049–T056）
+
+**原因**：人工驗證 M5 發現題組範本「作答」標題是 `G4:H4` 合併、題 1、2 的每列是「G 欄小題標號＋H 欄空白格」，解析器把 `G5` 判成作答格，寫回會蓋掉標號、答案也沒進空白格。
+規則與範圍見 [contracts/changes-to-002.md](./contracts/changes-to-002.md)。修訂在 005 分支進行；002、003 的相關文件標註「由 005 修訂」。
+
+- [X] T049 [P] 文件修訂（用 Edit／Write，標註「由 005 修訂」）：新增 `contracts/changes-to-002.md`；002 `spec.md`（Clarifications 作答格、邊界情況兩處、FR-012、作答格實體）、`data-model.md`（`SheetLayout.answer_end_column`、`AnswerCell.cell`）、`research.md` R9、`samples/README.md`；003 `spec.md`（Independent Test、情境 1、題組的敘述）、`data-model.md`（敘述對應表）；005 `spec.md`（Independent Test、情境 2、已有內容邊界情況）、`quickstart.md` 與 `manual-verification.md` 的 M5、M8（題組版題 1、2 → H5、H6、H8、H9；題 3、4 仍是 G11、G13，結果欄維持空白）
+- [X] T050 先寫測試並確認紅燈（`backend/tests/unit/test_guided_notes_parser.py`、`test_writeback_service.py` 或 `test_writeback_layout.py`）：標號加空白、合併、單欄、多欄範圍；標號格式邊界（`（1）`、`(1)`、`（a）`、`（一）` 算；`1`、`1.`、答案文字 `1` 不算）；寫回後重新解析仍穩定（連續兩次寫回都成功、`verify_layout` 不誤報）；標號寫回後仍保留；格式變化版與單題版結果不變
+- [X] T051 修改 `backend/app/domain/question.py`（`SheetLayout.answer_end_column`）與 `backend/app/services/guided_notes_parser.py`（作答欄範圍、小題標號判斷、每列目標格）；API 的 `answerColumn` 不變
+- [X] T052 既有測試只修訂題組範本題 1、2 的位置斷言（`G5`、`G6`、`G8`、`G9` → `H5`、`H6`、`H8`、`H9`），逐檔先確認是字面值或從範本讀出，加註 `# 由 005 修訂`；不放寬其他斷言、不刪除或 skip；以 `git diff` 列出逐處清單
+- [X] T053 突變檢查（各做一次、確認有測試轉紅、以 Edit 還原並比對 sha256）：(1) 標號判斷改看右格是否空白；(2) 標號格式放寬到 `1` 或 `1.`；(3) 目標格改回標號格；(4) 合併範圍不取左上角；(5) 單欄範本也套用標號規則；(6) 標號判斷改成看內容是否為空
+- [X] T054 全部後端（1003＋新增）與前端（267）測試通過；`npm run build` 通過；PlantUML 圖表若提到 G5／G6 或作答格定位則同步，重新產生 PNG（寬高 < 4096 px）；結果記入 `diagram-consistency.md`
+- [X] T055 更新 `regression-baseline.md`（Phase 7 測試數量與既有測試修訂清單）
+- [ ] T056 **（人完成）** 重做受影響的人工驗證：005 M5、M8（以及用到題組版位置的其他項）、002 M4、M5、003 的敘述對應；結果記入各自的 manual-verification，不由 Claude 填寫

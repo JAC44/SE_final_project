@@ -148,3 +148,30 @@ CSV 與寫回服務先建立只含 `raise NotImplementedError("T018"／"T028")` 
 `test_import_errors.py`（22）、`test_no_secrets_leak.py`（3）、`test_question_descriptions_api.py`（5）、`test_guided_notes_parser.py`（80）、`test_import_in_progress_flag.py`（7）、
 `test_import_service.py`（5）、`test_import_vs_open_answering_race.py`（10）、`test_question_descriptions.py`（71）、`test_question_descriptions_performance.py`（1）、
 `test_spreadsheet_model.py`（52）、`test_questions_updated.py`（3），以及由 conftest 的自動替身間接依賴的 `test_questions_api.py`（9）等。
+
+## Phase 7 完成後的結果（T049–T055，人工驗證 M5 發現的作答格定位修訂）
+
+| 項目 | 修訂前 | 修訂後 |
+|------|--------|--------|
+| 後端測試 | 1003 passed | **1052 passed**（新增 49 個、2 個新檔：`test_answer_cell_range.py`（43）、`test_writeback_answer_range.py`（6）） |
+| 前端測試 | 267 passed（30 檔） | 267 passed（30 檔），一行未改 |
+
+新增測試先寫並確認紅燈：49 個中 29 個失敗（`answer_end_column` 不存在或作答格仍是標號格）；20 個一開始就綠燈，是「行為不變」的守門測試
+（非標號格式、單欄、表頭沒合併、合併左上角、單題版、格式變化版寫回等），以突變 (1)、(2)、(5)、(6) 證明測得到。
+
+**既有後端測試修訂（只改題組範本題 1、2 的位置斷言，全部加註 `# 由 005 修訂`，沒有放寬、刪除或 skip）：**
+
+| 檔案 | 修訂 |
+|------|------|
+| `tests/unit/test_guided_notes_parser.py` | `GROUP_EXPECTED`：題 1、2 → `H5/H6`、`H8/H9`（`test_question_descriptions.py` 共用此常數） |
+| `tests/unit/test_question_descriptions.py` | `GROUP_LITERALS` 的鍵 `G5/G6` → `H5/H6`（敘述文字不變） |
+| `tests/unit/test_import_service.py` | 題 2 作答格 `G8、G9` → `H8、H9` |
+| `tests/unit/test_import_vs_open_answering_race.py` | 反向匯入後題 2 作答格 `G8、G9` → `H8、H9` |
+| `tests/unit/test_question_summary_descriptions.py` | 摘要的題 1、2 作答格 → `H5/H6`、`H8/H9` |
+| `tests/api/test_questions_api.py` | 匯入回應的題 1、2 作答格與 detail 的 `cell` → `H` 欄 |
+| `tests/api/test_writeback_api.py` | `SAMPLE_CELLS` 與 `G5` → `H5` |
+| `tests/api/test_export_formats.py` | 題組版寫回的 writes 清單與 `G5/G6` → `H5/H6`；另加標號 `G5`＝`（1）`、`G6`＝`（2）` 保留的斷言（更嚴格） |
+| `tests/ws/test_question_descriptions_ws.py` | 摘要與 import-status 的 `G5/G6` → `H5/H6`；學生不得收到的清單新增 `學習單!H5`（保留原 `G5`） |
+
+其餘既有測試（含 `test_phase.py` 的 T1、T2、前端 267 個）本階段未改。
+修訂前逐檔確認：以上位置斷言中，`GROUP_EXPECTED` 與 `GROUP_LITERALS` 是由範本讀出的預期值常數（其他檔案共用），其餘為字面值。

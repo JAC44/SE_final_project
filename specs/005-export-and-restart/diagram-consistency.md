@@ -48,3 +48,9 @@
 
 - `WritebackErrorCode` 在圖上是 enum，程式實際以字串常數（及 `ImportErrorCode`）表示；作為概念圖保留。
 - `sf5-class` 的 `ExportRouter` 位置排版較分散（左側），屬 PlantUML 自動排版，不影響內容。
+
+## Phase 7 補記（T054：作答格定位修訂，由 005 修訂子功能 2）
+
+- 更新：`diagrams/sf2-class.puml`（`SheetLayout.answerEndColumn`、`GuidedNotesParser` 的 `isSubLabel`／`answerRangeEnd`／`targetCol`、備註第 5 點）與 `diagrams/sf2-sequence.puml`（`answerCellsIn`）。
+- sf5-class、sf5-sequence、system-component 不涉及作答格如何定位（只用「匯入時記錄的作答格位置」），不需修改；`diagrams` 中沒有任何 `G5`／`G6` 字面值。
+- 重新產生 sf2-class、sf2-sequence 的 PNG：4000×1138、2735×4000（寬高皆 < 4096）；其餘圖的 PNG 沒有變動。sf2-class 已縮圖目視檢視，沒有方框字元（限制同上，未逐字放大）。

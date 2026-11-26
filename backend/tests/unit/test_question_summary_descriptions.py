@@ -33,8 +33,9 @@ def test_every_question_has_answer_cells_and_matching_details():
 def test_answer_cells_field_is_unchanged():
     data = summary_dict(snapshot_of_xlsx(GROUP_SAMPLE))
     assert [(q["number"], q["answerCells"]) for q in data["questions"]] == [
-        ("1", ["學習單!G5", "學習單!G6"]),
-        ("2", ["學習單!G8", "學習單!G9"]),
+        # 由 005 修訂：題 1、2 的作答格由 G 欄（小題標號）改為 H 欄
+        ("1", ["學習單!H5", "學習單!H6"]),
+        ("2", ["學習單!H8", "學習單!H9"]),
         ("3", ["學習單!G11"]),
         ("4", ["學習單!G13"]),
     ]

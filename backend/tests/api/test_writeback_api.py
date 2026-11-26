@@ -15,7 +15,8 @@ from tests.isolation import all_keys, build_scenario, play_to
 from tests.writeback_helpers import LINK
 
 SHEET = "學習單"
-SAMPLE_CELLS = [f"{SHEET}!{a1}" for a1 in ("G5", "G6", "G8", "G9", "G11", "G13")]
+# 由 005 修訂：題 1、2 的作答格由 G 欄（小題標號）改為 H 欄
+SAMPLE_CELLS = [f"{SHEET}!{a1}" for a1 in ("H5", "H6", "H8", "H9", "G11", "G13")]
 
 
 def published(client, state):
@@ -161,7 +162,7 @@ def test_success_result_and_the_sheet_content(client, state, fake_gateway):
     assert body["message"] == "已寫回 4 題、6 個儲存格"
     assert body["serviceAccountEmail"] is None and body["mismatches"] == []
     assert body["finishedAt"].endswith("Z")
-    assert cell_text(fake_gateway, "G5") == "SECRET-Group1-Q1"
+    assert cell_text(fake_gateway, "H5") == "SECRET-Group1-Q1"  # 由 005 修訂：原為 G5
     assert cell_text(fake_gateway, "G13") == "SECRET-Group1-Q4"
 
 

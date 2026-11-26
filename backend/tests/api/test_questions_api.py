@@ -19,15 +19,16 @@ def test_import_success_returns_summary(client, make_teacher_session):
     assert body["questions"] == [
         {
             "number": "1",
-            "answerCells": ["學習單!G5", "學習單!G6"],
+            # 由 005 修訂：題 1、2 的作答格由 G 欄（小題標號）改為 H 欄
+            "answerCells": ["學習單!H5", "學習單!H6"],
             "answerCellDetails": [
                 {
-                    "cell": "學習單!G5",
+                    "cell": "學習單!H5",
                     "description": "根據文章第一段，小明升級的電腦「大腦」硬體，其英文簡稱是什麼？",
                     "descriptionTruncated": False,
                 },
                 {
-                    "cell": "學習單!G6",
+                    "cell": "學習單!H6",
                     "description": "而他安裝的 Windows 負責管理電腦的軟硬體資源，這種系統軟體統稱為什麼？",
                     "descriptionTruncated": False,
                 },
@@ -35,15 +36,15 @@ def test_import_success_returns_summary(client, make_teacher_session):
         },
         {
             "number": "2",
-            "answerCells": ["學習單!G8", "學習單!G9"],
+            "answerCells": ["學習單!H8", "學習單!H9"],
             "answerCellDetails": [
                 {
-                    "cell": "學習單!G8",
+                    "cell": "學習單!H8",
                     "description": "為了處理角色移動，小明設計了步驟明確的邏輯，這在程式設計中稱為什麼？",
                     "descriptionTruncated": False,
                 },
                 {
-                    "cell": "學習單!G9",
+                    "cell": "學習單!H9",
                     "description": "而他用來實作「上一步／復原」功能，採用了「後進先出」機制的資料結構，中文稱為什麼？",
                     "descriptionTruncated": False,
                 },
