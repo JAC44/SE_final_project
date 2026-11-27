@@ -122,6 +122,17 @@ def is_description_header(text: str) -> bool:
     return any(w in compact for w in _DESCRIPTION_WORDS_CN) or bool(_DESCRIPTION_WORD_EN.search(text))
 
 
+# ---- 小題標號（由 005 修訂，contracts/changes-to-002.md） ----
+
+# 括號包住的小題編號：數字、英文字母或中文數字；全形括號在 normalize_cell（NFKC）後已是半形
+_SUB_LABEL = re.compile(rf"\((?:\d{{1,3}}|[A-Za-z]{{1,2}}|[{_CN}]{{1,3}})\)")
+
+
+def is_sub_label(text: str) -> bool:
+    """`（1）`、`(a)`、`（一）` 這類小題標號；`1`、`1.`、一般文字都不是。text 須已 normalize_cell。"""
+    return _SUB_LABEL.fullmatch(re.sub(r"\s+", "", text)) is not None
+
+
 # ---- 結果 ----
 
 
@@ -207,6 +218,27 @@ class _SheetParser:
                 return r, number_col, answer_col, description_col
         return None
 
+    def _answer_range_end(self, header_row: int | None, answer_col: int) -> int:
+        """作答欄範圍的結束欄（不含）：表頭是合併儲存格時取合併範圍的結束欄，否則單欄（由 005 修訂）。"""
+        if header_row is not None:
+            m = self.g.merge_at(header_row, answer_col)
+            if m is not None and m.top_left == (header_row, answer_col) and m.end_col > answer_col:
+                return m.end_col
+        return answer_col + 1
+
+    def _target_col(self, r: int, answer_col: int, answer_end: int) -> int:
+        """該列的作答目標欄（由 005 修訂）：最左格不屬於合併、是小題標號且右側還有格 → 右邊緊鄰的欄；否則最左欄。
+
+        只看最左格的內容，不看右格，所以寫回後重新解析的位置不變。
+        """
+        if (
+            answer_end - answer_col >= 2
+            and self.g.merge_at(r, answer_col) is None
+            and is_sub_label(self.g.cell(r, answer_col))
+        ):
+            return answer_col + 1
+        return answer_col
+
     def _spans_columns(self, r: int, c: int) -> bool:
         m = self.g.merge_at(r, c)
         return m is not None and m.end_col - m.start_col >= 2
@@ -251,6 +283,7 @@ class _SheetParser:
             header_row, detected_by, description_col = None, "FALLBACK", None  # 備援不辨識敘述欄
         if answer_col <= number_col:
             return None
+        answer_end = self._answer_range_end(header_row, answer_col)
 
         number_cells: list[tuple[int, str, int]] = []  # (列, 顯示寫法, 數值)
         unrecognized: list[tuple[int, str]] = []
@@ -274,7 +307,7 @@ class _SheetParser:
             end = number_cells[i + 1][0] if i + 1 < len(number_cells) else self.last_row
             next_number = number_cells[i + 1][1] if i + 1 < len(number_cells) else None
             answer_cells = self._answer_cells(
-                row, end, number_col, answer_col, description_col, text, next_number
+                row, end, number_col, answer_col, answer_end, description_col, text, next_number
             )
             questions.append(
                 Question(
@@ -293,6 +326,7 @@ class _SheetParser:
             answer_col,
             detected_by,  # type: ignore[arg-type]
             description_col,
+            answer_end,
         )
         return _Found(layout, questions)
 
@@ -340,6 +374,7 @@ class _SheetParser:
         end: int,
         number_col: int,
         answer_col: int,
+        answer_end: int,
         description_col: int | None,
         number: str,
         next_number: str | None,
@@ -356,19 +391,18 @@ class _SheetParser:
         for r in range(row, end):
             if r not in protected and self.row_kind(r, number_col) != _CONTENT:
                 continue  # 分隔列、空白列不產生作答格
-            m = self.g.merge_at(r, answer_col)
+            target = self._target_col(r, answer_col, answer_end)  # 由 005 修訂：小題標號右邊的格
+            m = self.g.merge_at(r, target)
             if m is None:
-                cells.append(self._make_answer_cell(r, answer_col, len(cells) + 1, description_col))
-            elif m.top_left == (r, answer_col):
+                cells.append(self._make_answer_cell(r, target, len(cells) + 1, description_col))
+            elif m.top_left == (r, target):
                 if m.end_row > end:
                     crossed = True
                     self.errors.append(
-                        f"{self.loc(r, answer_col)}：作答格跨越題號 {number} 與 {next_number}"
+                        f"{self.loc(r, target)}：作答格跨越題號 {number} 與 {next_number}"
                     )
                 else:
-                    cells.append(
-                        self._make_answer_cell(r, answer_col, len(cells) + 1, description_col)
-                    )
+                    cells.append(self._make_answer_cell(r, target, len(cells) + 1, description_col))
             # 其餘：縱向延續（已計入）或被左側合併蓋過（不是作答格）→ 略過
         if not cells and not crossed:
             self.errors.append(f"{self.loc(row, number_col)}：題號 {number} 沒有作答格")

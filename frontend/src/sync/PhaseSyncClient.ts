@@ -13,7 +13,8 @@ export interface SyncHandlers {
   onSnapshot?: (msg: Extract<ServerMessage, { type: "snapshot" }>) => void;
   onPhaseChanged?: (phase: Phase, changedAt: string) => void;
   onGroupsUpdated?: (groups: GroupSummary[]) => void;
-  onQuestionsUpdated?: (summary: ImportSummary) => void;
+  /** summary 為 null 代表題庫已清空（重新開始）。 */
+  onQuestionsUpdated?: (summary: ImportSummary | null) => void;
   /** 子功能 3＋4：伺服器推送的完整 view，直接取代目前的 view。 */
   onViewUpdated?: (view: View) => void;
   onSessionInvalid?: () => void;

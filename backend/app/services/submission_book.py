@@ -33,6 +33,11 @@ class SubmissionBook:
         self._by_question: dict[str, list[Submission]] = {}
         self.ranking = RankingService(self)
 
+    def clear(self) -> None:
+        """清除所有提交，序號與同題順位都回到 1。只能在持有 activity_lock 時呼叫。"""
+        self._by_question = {}
+        self.ranking.next_seq = 1
+
     def find(self, number: str, group: str) -> Submission | None:
         for submission in self._by_question.get(number, ()):
             if submission.group_code == group:

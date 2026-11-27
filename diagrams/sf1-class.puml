@@ -43,6 +43,8 @@ class ActivityPhaseManager <<活動階段管理>> {
   +endAnswering(): PhaseChangeResult
   +publishResult(): PhaseChangeResult
   +currentPhase(): ActivityPhase
+  +requireRestartable(): void（由 005 新增：無重新開始轉換 → RESTART_NOT_ALLOWED；呼叫者須已持鎖）
+  +restartTransition(): PhaseChangeNotice（由 005 新增：呼叫者須已持鎖，不另外取鎖、不廣播）
 }
 
 class PhaseChangeResult <<轉換結果>> {
@@ -59,6 +61,7 @@ class PhaseChangeNotice <<階段變更通知>> {
 class PhaseBroadcaster <<階段廣播器>> {
   +broadcast(notice: PhaseChangeNotice): void
   +broadcastGroupCounts(): void
+  +broadcastQuestionsCleared(): void（由 005 新增：questions_updated，summary 為 null，只送老師）
   +notifyKicked(members: List<StudentMember>, notice: KickNotice): void
 }
 
@@ -198,7 +201,9 @@ note bottom of ActivityPhase
   準備中 → 搶答中（開啟搶答，需題目數 > 0）
   搶答中 → 已結束（結束搶答）
   已結束 → 結果已公布（子功能 4 觸發）
-  結果已公布為終止階段（無出邊，不提供重新開始）
+  由 005 修訂：已結束 → 準備中、結果已公布 → 準備中
+  （重新開始，只限老師，子功能 5 觸發；準備中、搶答中不可）；
+  「結果已公布」不再是終止階段
 end note
 
 ClientSession <|-- TeacherSession

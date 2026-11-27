@@ -6,6 +6,7 @@
 
 from typing import Protocol
 
+from app.domain.export import CellWrite
 from app.domain.spreadsheet import SpreadsheetRef, SpreadsheetSnapshot
 
 
@@ -22,4 +23,9 @@ class SheetsGateway(Protocol):
     def ensure_editable(self, ref: SpreadsheetRef) -> None:
         """確認服務帳戶有編輯權限且檔案是原生試算表。拋出 KEY_NOT_CONFIGURED、
         EDIT_PERMISSION_REQUIRED、NOT_A_SPREADSHEET、SHEETS_UNAVAILABLE。"""
+        ...
+
+    def write_values(self, ref: SpreadsheetRef, writes: list[CellWrite]) -> None:
+        """一次批次寫入全部儲存格（RAW）。HTTP 錯誤回應 → ImportError（未寫入任何儲存格）；
+        連線類例外 → WriteOutcomeUnknown（請求可能已送達，結果不明）。子功能 5 新增。"""
         ...

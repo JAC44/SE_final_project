@@ -2,7 +2,7 @@ from __future__ import annotations
 
 from typing import TYPE_CHECKING
 
-from app.domain.activity import PhaseChangeResult
+from app.domain.activity import PhaseChangeNotice, PhaseChangeResult
 from app.domain.phase import TRANSITIONS, ActivityPhase
 from app.errors import AppError
 
@@ -30,6 +30,30 @@ class ActivityPhaseManager:
 
     async def publish_result(self) -> PhaseChangeResult:
         return await self._transition("publish_result")
+
+    @staticmethod
+    def _restart_transition_from(phase: ActivityPhase):
+        """目前階段對應的重新開始轉換；準備中、搶答中沒有（回傳 None）。"""
+        for name, transition in TRANSITIONS.items():
+            if name.startswith("restart_") and transition.source is phase:
+                return transition
+        return None
+
+    def require_restartable(self) -> None:
+        """目前階段沒有重新開始轉換 → RESTART_NOT_ALLOWED（附 phase）。必須在持有鎖時呼叫（不另外取鎖）。"""
+        phase = self.state.activity.phase
+        if self._restart_transition_from(phase) is None:
+            raise AppError.of("RESTART_NOT_ALLOWED", extra={"phase": phase.name})
+
+    def restart_transition(self) -> PhaseChangeNotice:
+        """在**已持有** activity_lock 時呼叫：依目前階段選擇重新開始轉換並轉為準備中；不另外取鎖、不廣播。
+
+        由 RestartService 在清除資料之後呼叫（research R8）；無對應轉換 → RESTART_NOT_ALLOWED。
+        """
+        self.require_restartable()
+        transition = self._restart_transition_from(self.state.activity.phase)
+        assert transition is not None
+        return self.state.activity.transition_to(transition.target)
 
     def _after_transition(self, target: ActivityPhase) -> None:
         """轉換後掛鉤（同一把鎖內）：進入已結束 → 建立預設判定；進入結果已公布 → 鎖定判定。"""

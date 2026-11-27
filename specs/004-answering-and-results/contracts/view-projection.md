@@ -69,7 +69,7 @@ JSON 欄位一律 camelCase；以下 `…` 表示同結構重複。
 | 準備中 | `{ "role": "teacher", "phase": "PREPARING" }`（題庫摘要沿用子功能 2 的 `questions_updated` 與 `import-status`） |
 | 搶答中 | `{ "role": "teacher", "phase": "ANSWERING", "groups": [...], "board": [...] }` |
 | 已結束 | 同上，另加 `"decisions": [...]` |
-| 結果已公布 | `{ "role": "teacher", "phase": "RESULT_PUBLISHED", "groups": [...], "board": [...], "results": [...] }`；欄位恰為 `role`、`phase`、`groups`、`board`、`results`，**不含 `decisions`**（判定已在 `results` 的 `decision` 內）；`results` 與學生相同結構 |
+| 結果已公布 | `{ "role": "teacher", "phase": "RESULT_PUBLISHED", "groups": [...], "board": [...], "results": [...] }`；欄位恰為 `role`、`phase`、`groups`、`board`、`results`（[由 005 修訂](../../005-export-and-restart/contracts/websocket.md)：有匯出或寫回紀錄、或寫回進行中時另有 `export`，缺少視為預設值；學生永遠沒有），**不含 `decisions`**（判定已在 `results` 的 `decision` 內）；`results` 與學生相同結構 |
 
 ```json
 {

@@ -26,7 +26,8 @@ class PhaseTransition:
     guards: tuple[str, ...] = ()
 
 
-# 結果已公布為終止階段：沒有任何以它為起點的轉換
+# 由 005 修訂：「結果已公布」不再是終止階段，可以重新開始回到準備中（specs/005 FR-021）。
+# 準備中、搶答中沒有重新開始的轉換，一律拒絕。
 TRANSITIONS: dict[str, PhaseTransition] = {
     "open_answering": PhaseTransition(
         "open_answering", ActivityPhase.PREPARING, ActivityPhase.ANSWERING, ("has_questions",)
@@ -36,5 +37,11 @@ TRANSITIONS: dict[str, PhaseTransition] = {
     ),
     "publish_result": PhaseTransition(
         "publish_result", ActivityPhase.ENDED, ActivityPhase.RESULT_PUBLISHED
+    ),
+    "restart_from_ended": PhaseTransition(
+        "restart_from_ended", ActivityPhase.ENDED, ActivityPhase.PREPARING
+    ),
+    "restart_from_published": PhaseTransition(
+        "restart_from_published", ActivityPhase.RESULT_PUBLISHED, ActivityPhase.PREPARING
     ),
 }

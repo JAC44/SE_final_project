@@ -40,10 +40,11 @@ def test_both_teacher_tabs_get_descriptions_and_import_status_has_them_too(
             msg = ws.receive_json()
             assert msg["type"] == "questions_updated"
             first = msg["summary"]["questions"][0]
-            assert first["answerCells"] == ["學習單!G5", "學習單!G6"]
-            assert [d["cell"] for d in first["answerCellDetails"]] == ["學習單!G5", "學習單!G6"]
-            assert detail_map(msg["summary"])["學習單!G5"] == GROUP_LITERALS["G5"]
-            assert detail_map(msg["summary"])["學習單!G6"] == GROUP_LITERALS["G6"]
+            # 由 005 修訂：作答格由 G5、G6（小題標號）改為 H5、H6
+            assert first["answerCells"] == ["學習單!H5", "學習單!H6"]
+            assert [d["cell"] for d in first["answerCellDetails"]] == ["學習單!H5", "學習單!H6"]
+            assert detail_map(msg["summary"])["學習單!H5"] == GROUP_LITERALS["H5"]
+            assert detail_map(msg["summary"])["學習單!H6"] == GROUP_LITERALS["H6"]
             assert msg["summary"] == r.json()
         assert time.monotonic() - start < 2
 
@@ -52,7 +53,7 @@ def test_both_teacher_tabs_get_descriptions_and_import_status_has_them_too(
             "/api/questions/import-status", headers={"Authorization": f"Bearer {t2.session_id}"}
         ).json()
         assert detail_map(status["current"]) == detail_map(r.json())
-        assert detail_map(status["current"])["學習單!G5"] == GROUP_LITERALS["G5"]
+        assert detail_map(status["current"])["學習單!H5"] == GROUP_LITERALS["H5"]  # 由 005 修訂：原為 G5
 
 
 def test_students_never_receive_any_question_or_description(client, make_teacher_session, make_student_session):
@@ -93,6 +94,7 @@ def test_students_never_receive_any_question_or_description(client, make_teacher
         "answerCells",
         "answerCellDetails",
         "學習單!G5",
+        "學習單!H5",  # 由 005 修訂：作答格改為 H5；保留原有的 G5 檢查，不放寬
         "questions_updated",
         "description",
     ):

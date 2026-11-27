@@ -24,6 +24,9 @@ class SheetLayout:
     detected_by: DetectedBy
     # 敘述欄（0 起算）：只在依表頭辨識時可能有值，且位於題號欄與作答欄之間（003）
     description_column: int | None = None
+    # 作答欄範圍的結束欄（0 起算、不含；由 005 修訂）：表頭合併 G4:H4 → 8；單欄 → answer_column + 1。
+    # None 視為單欄（解析器一律填入）。只在內部使用，對外的 answerColumn 仍是範圍最左欄。
+    answer_end_column: int | None = None
 
 
 @dataclass(frozen=True)

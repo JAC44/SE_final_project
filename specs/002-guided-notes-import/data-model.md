@@ -72,6 +72,7 @@
 | `answer_column` | `int` | 作答欄（0 起算），必須在題號欄右側 |
 | `detected_by` | `"HEADER" \| "FALLBACK"` | |
 | `description_column` | `int \| None` | 敘述欄（0 起算），預設 `None`（[由 003 修訂](../003-question-descriptions/contracts/changes-to-002.md)） |
+| `answer_end_column` | `int \| None` | 作答欄範圍的結束欄（0 起算、不含）：表頭合併 `G4:H4` → `8`；表頭沒合併或備援辨識 → `answer_column + 1`（單欄）。解析器一律填入，直接建構 `SheetLayout` 而沒給時預設 `None`，視為單欄。只在內部使用，API 的 `answerColumn` 仍是範圍最左欄（[由 005 修訂](../005-export-and-restart/contracts/changes-to-002.md)） |
 
 ### Question
 
@@ -89,7 +90,7 @@
 | 欄位 | 型別 | 說明 |
 |------|------|------|
 | `sheet_name` | `str` | |
-| `cell` | `str` | A1，合併儲存格取左上角（`G11:H11` → `G11`） |
+| `cell` | `str` | A1，合併儲存格取左上角（`G11:H11` → `G11`）；最左格是小題標號且右側還有格時為標號右邊緊鄰的格（`G5`＝`（1）` → `H5`）（[由 005 修訂](../005-export-and-restart/contracts/changes-to-002.md)） |
 | `sub_index` | `int` | 題內順序，1 起算 |
 | `description` | `str` | 題目敘述（純文字，最多 500 字，可為 `""`）（[由 003 修訂](../003-question-descriptions/contracts/changes-to-002.md)） |
 | `description_truncated` | `bool` | 原文超過 500 字時為 `True`（[由 003 修訂](../003-question-descriptions/contracts/changes-to-002.md)） |

@@ -58,6 +58,14 @@ class PhaseBroadcaster:
         ]
         await asyncio.gather(*(self._send(s, message) for s in targets))
 
+    async def broadcast_questions_cleared(self) -> None:
+        """重新開始後只送老師：題庫已清空，匯入畫面清除上一場的題號清單（contracts/websocket.md）。"""
+        message = {"type": "questions_updated", "summary": None}
+        targets = [
+            s for s in self.state.session_registry.teacher_sessions() if s.websocket is not None
+        ]
+        await asyncio.gather(*(self._send(s, message) for s in targets))
+
     async def notify_kicked(self, members: list[StudentMember], notice: KickNotice) -> None:
         """只對 CONNECTED 的成員送出 kicked，接著以 4410 關閉連線。"""
         message = notice.to_message()

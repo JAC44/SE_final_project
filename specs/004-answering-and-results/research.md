@@ -172,7 +172,7 @@ ViewProjector.project(session) -> dict   # 依「角色 × 階段」產生該連
 ## R9. 階段機：沿用 `ActivityPhaseManager`，保持單向
 
 **決定**：
-- 轉換表 `TRANSITIONS` 已有 `publish_result: ENDED → RESULT_PUBLISHED`，不修改；「結果已公布」仍無出邊。
+- 轉換表 `TRANSITIONS` 已有 `publish_result: ENDED → RESULT_PUBLISHED`，不修改；「結果已公布」仍無出邊。**[由 005 修訂](../005-export-and-restart/data-model.md)（D5）**：「結果已公布」新增到「準備中」的重新開始出邊，階段機不再保持單向。
 - `ActivityPhaseManager._transition()` 新增「轉換後掛鉤」：在鎖內、廣播前呼叫 `state.answering.on_phase_entered(target)`：
   - 進入 `ENDED` → `ResultDecisionBook.init_defaults()`；
   - 進入 `RESULT_PUBLISHED` → 標記判定已鎖定（之後 `set()` 一律拒絕，作為第二道保護）。

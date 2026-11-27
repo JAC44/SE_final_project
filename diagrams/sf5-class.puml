@@ -1,0 +1,327 @@
+@startuml sf5-class
+' 子功能 5 類別圖：結果匯出（CSV）、寫回 Guided Notes、重新開始
+skinparam defaultFontName "Microsoft JhengHei"
+skinparam shadowing false
+skinparam classAttributeIconSize 0
+hide empty members
+' 圖面可能較寬，縮放到 PlantUML 預設上限 4096 px 以內；改為由左至右排版，避免全部擠成一列
+scale max 4000*4000
+left to right direction
+title 子功能 5 — 類別圖（CSV 匯出、寫回 Guided Notes、重新開始）
+
+package "子功能 1、2、3＋4（沿用）" #F5F5F5 {
+  enum ActivityPhase <<活動階段>> {
+    PREPARING : 準備中
+    ANSWERING : 搶答中
+    ENDED : 已結束
+    RESULT_PUBLISHED : 結果已公布
+  }
+  class ActivityPhaseManager <<活動階段管理>> {
+    +currentPhase(): ActivityPhase
+    +requireRestartable(): void（新增：準備中、搶答中 → RESTART_NOT_ALLOWED；呼叫者須已持鎖）
+    +restartTransition(): PhaseChangeNotice（新增：已結束／結果已公布 → 準備中；呼叫者須已持鎖）
+  }
+  class AppState <<活動狀態儲存>> {
+    +activityLock: asyncio.Lock
+    +exportState: ActivityExportState（新增）
+    +exportClock: () -> DateTime（新增：匯出檔名與 csvExportedAt 的時鐘，測試可注入）
+  }
+  class GroupRegistry <<組別管理>> {
+    （不變：重新開始不修改組別清單與名稱）
+  }
+  class SessionRegistry <<連線註冊表>> {
+    （不變：學生成員維持原組別，身分與 token 有效）
+  }
+  class PhaseBroadcaster <<階段廣播器>> {
+    +broadcast(notice): void
+    +broadcastQuestionsCleared(): void（新增：questions_updated，summary 為 null，只送老師）
+  }
+  class QuestionBank <<題庫>> {
+    +current(): GuidedNotesImport [0..1]
+    +clear(): void（新增：清除題目與匯入來源）
+  }
+  class GuidedNotesImport <<匯入結果>> {
+    +spreadsheetId: String
+    +title: String
+    +questions: List<Question>
+    +layouts: List<SheetLayout>
+  }
+  class AnswerCell <<作答格>> {
+    +sheetName: String
+    +cell: String（合併儲存格為左上角）
+    +subIndex: int
+  }
+  class GuidedNotesParser <<題號與作答格辨識（純函式）>> {
+    +parse(snapshot): ParseResult
+  }
+  interface SheetsGateway <<試算表閘道>> {
+    +fetchSnapshot(ref): SpreadsheetSnapshot
+    +ensureEditable(ref): void
+    +writeValues(ref, writes: List<CellWrite>): void（新增：batchUpdate、RAW）
+  }
+  class ViewProjector <<唯一投影>> {
+    +project(session): View（老師 RESULT_PUBLISHED 有匯出或寫回紀錄、或寫回進行中時才含 export 區塊）
+  }
+  class SubmissionBook <<提交紀錄>> {
+    +submissionsOf(number): List<Submission>
+    +clear(): void（新增）
+  }
+  class ResultDecisionBook <<判定紀錄>> {
+    +all(): List<ResultDecision>
+    +clear(): void（新增）
+  }
+  class ResultConfirmationService <<結果確認服務>> {
+    +confirmedResults(): List<ConfirmedResult>
+    +exportSnapshot(): (題號, 各題提交, 各題判定)（新增：CSV 用的快照，須已持鎖；階段由呼叫端檢查）
+  }
+  class GuidedNotesImportService <<匯入服務>> {
+    +importInProgress(): bool
+  }
+}
+
+note bottom of ActivityPhaseManager
+  由 005 修訂：「結果已公布」不再是終止階段。
+  restartTransition（程式名稱 restart_transition）：已結束／結果已公布 → 準備中；
+  準備中、搶答中拒絕（只有搶答結束後才能重新開始）。
+  只能由老師觸發（API 層檢查），在 activityLock 內完成
+end note
+
+' ===== CSV 匯出 =====
+class CsvExporter <<CSV 匯出器（services/csv_export.py 模組純函式，不是有狀態的類別）>> {
+  +buildRows(numbers, submissions, decisions): List<ExportRow>
+  +guardFormula(value: String): String（只在 CSV 路徑）
+  +guardAnswer(value: String): String（只給答案欄；先 guardFormula，已處理就不重複）
+  +guardExcelText(value: String): String（前導零、超過 15 位、/ - : 連接的數字、科學記號 → 前置單引號）
+  +toCsvBytes(rows): bytes
+  +filename(now): (中文檔名, 英數備援檔名)
+  +contentDisposition(now): String
+}
+
+class ExportRouter <<匯出端點（api/routers/export.py）>> {
+  +exportCsv(): Response（持鎖取快照並記錄 csvExportedAt，鎖外組檔，推送老師 view）
+  +writebackPlan(): 計畫 JSON（含 readError）
+  +writeback(): WritebackResult
+  +writebackStatus(): 狀態 JSON
+}
+
+note right of CsvExporter
+  只在「結果已公布」、只限老師。
+  長格式：一列 = 一題 × 一組 × 一個作答格；
+  只列出有送出的組別；無人送出的題目 1 列。
+  排序：題目順序 → 搶答順位 → 作答格序號。
+  UTF-8 ＋ BOM；CRLF；含逗號、雙引號、CR、LF 的欄位加雙引號。
+  題號、組別、答案、本題判定以半形 = + - @ Tab CR LF 開頭
+  → 前置單引號（無數字例外；先防注入、再引號）。
+  答案欄另有 Excel 型別防護（由 005 修訂）：寫回路徑不呼叫。
+  檔名 搶答結果_YYYYMMDD-HHmmss.csv（filename* UTF-8），
+  備援 quiz-results_YYYYMMDD-HHmmss.csv（filename）。
+  ExportRouter 在 activityLock 內確認階段、呼叫 exportSnapshot 取快照、
+  以 exportClock 記錄 csvExportedAt（取得快照時記錄），鎖外才呼叫上列純函式組檔；可與寫回並行。
+  不含試算表 ID、金鑰、連線身分、題目敘述
+end note
+
+class ExportRow <<CSV 列>> {
+  +questionNumber: String（題號）
+  +groupCode: String [0..1]（組別）
+  +cellIndex: int [0..1]（作答格序號，從 1 起）
+  +answer: String [0..1]（答案）
+  +rank: int [0..1]（搶答順位）
+  +isWinner: bool（是否勝出：是／否）
+  +questionDecision: String（本題判定：勝出組代碼或「無人答對」）
+}
+
+' ===== 寫回 =====
+class WritebackService <<寫回服務>> {
+  +preparePlan(): PlanOutcome
+  +execute(): WritebackResult
+  -prepareLocked(): Prepared（須已持鎖：階段檢查並建立不可變計畫）
+}
+
+class VerifyLayout <<模組函式 verify_layout（services/writeback.py，不是 WritebackService 的方法）>> {
+  +verifyLayout(imported: GuidedNotesImport, snapshot): List<LayoutMismatch>
+}
+
+class PlanOutcome <<計畫與讀取結果>> {
+  +plan: WritebackPlan
+  +readError: ReadError [0..1]
+}
+
+class ReadError <<讀取目前內容失敗（仍可顯示計畫）>> {
+  +code: String
+  +message: String
+}
+
+note right of WritebackService
+  只在「結果已公布」、只限老師；同時只允許一個寫回。
+  preparePlan：讀取試算表目前內容（不持鎖），產生確認畫面用的計畫。
+  execute（老師確認後）分三段：
+  A 開始（持 activityLock，短暫）：確認階段、確認未在寫回、
+    由確認結果與題庫建立計畫、設 writebackInProgress、推送老師 view
+  B Google（不持鎖，執行緒中）：
+    ensureEditable → fetchSnapshot → GuidedNotesParser 重新辨識並逐題比對
+    （工作表、題號與題號格、作答格數量與位置）；任一不符 → 不寫入
+    → writeValues 一次寫入（RAW 純文字，不加單引號）；
+    連線類例外 → WriteOutcomeUnknown → 重讀比對 → INTERRUPTED
+  C 結束（持 activityLock，短暫；finally 必定執行）：
+    記錄 lastWriteback、清除 writebackInProgress、推送老師 view
+  只依匯入時記錄的作答格位置，不寫死儲存格；不自動還原
+end note
+
+class WritebackPlan <<寫回計畫>> {
+  +spreadsheetTitle: String
+  +cells: List<WritebackCell>
+  +skippedQuestions: List<String>（無人答對，不寫入）
+  +questionCount: int
+  +cellCount: int
+  +overwriteCount: int
+  +lastWrittenAt: DateTime [0..1]（本場上一次成功寫回的時間）
+}
+
+class WritebackCell <<將寫入的作答格>> {
+  +questionNumber: String
+  +cellIndex: int
+  +sheetName: String
+  +cell: String
+  +answer: String
+  +currentText: String [0..1]（目前內容，將被覆蓋）
+}
+
+class CellWrite <<寫入指令>> {
+  +sheetName: String
+  +cell: String
+  +text: String（以純文字寫入）
+}
+
+class WriteOutcomeUnknown <<例外：寫入結果不明>> {
+}
+
+note bottom of WriteOutcomeUnknown
+  逾時、連線中斷等（請求可能已送達）；
+  HTTP 錯誤回應則視為未寫入任何儲存格
+end note
+
+class LayoutMismatch <<版面不符>> {
+  +questionNumber: String
+  +reason: String（工作表不存在／題目消失／多出題目／題號不同／
+    題號位置改變／作答格數量改變／作答格位置改變／無法辨識題號）
+}
+
+enum WritebackStatus <<寫回狀態>> {
+  SUCCEEDED : 全部寫入
+  FAILED : 未寫入任何儲存格
+  INTERRUPTED : 寫入中斷（列出已寫入／未寫入）
+}
+
+enum ExportErrorCode <<開始前拒絕（HTTP 409）>> {
+  RESULT_NOT_PUBLISHED : 結果公布後才能匯出或寫回
+  WRITEBACK_IN_PROGRESS : 已有寫回正在進行，請稍候
+  NOTHING_TO_WRITE : 沒有需要寫回的題目
+  RESTART_NOT_ALLOWED : 只有搶答結束後才能重新開始
+  RESTART_BLOCKED : 匯入或寫回進行中，請稍後再試
+}
+
+enum WritebackErrorCode <<寫回開始後的結果錯誤（200 ＋ WritebackResult）>> {
+  KEY_NOT_CONFIGURED : 尚未設定服務帳戶金鑰
+  SPREADSHEET_NOT_FOUND : 找不到此試算表
+  NO_ACCESS : 沒有存取權限
+  EDIT_PERMISSION_REQUIRED : 需要編輯權限（附服務帳戶 email）
+  LAYOUT_CHANGED : 版面已改變（附不符題號）
+  SHEETS_UNAVAILABLE : 暫時無法連線
+  WRITE_INTERRUPTED : 寫入中斷（附已寫入／未寫入清單）
+  WRITEBACK_INTERNAL_ERROR : 寫回時發生未預期的錯誤，未確認是否已寫入（HTTP 500；記錄為 INTERRUPTED）
+}
+
+class WritebackResult <<寫回結果>> {
+  +finishedAt: DateTime
+  +status: WritebackStatus
+  +questionCount: int
+  +cellCount: int
+  +writtenCells: List<String>
+  +unwrittenCells: List<String>
+  +errorCode: WritebackErrorCode [0..1]
+  +message: String [0..1]
+  +serviceAccountEmail: String [0..1]
+  +mismatches: List<LayoutMismatch>
+}
+
+note bottom of WritebackResult
+  錯誤訊息不含金鑰內容、金鑰路徑或 Google 原始錯誤
+end note
+
+class ActivityExportState <<本場匯出狀態>> {
+  +csvExportedAt: DateTime [0..1]
+  +lastWriteback: WritebackResult [0..1]
+  +lastSuccessAt: DateTime [0..1]
+  +writebackInProgress: bool（只在持有 activityLock 時設定或清除）
+  +clear(): void
+}
+
+' ===== 重新開始 =====
+class RestartService <<重新開始服務>> {
+  +restart(): PhaseChangeResult
+}
+
+note right of RestartService
+  只在「已結束」「結果已公布」；準備中、搶答中拒絕
+  （只有搶答結束後才能重新開始）；匯入或寫回進行中則拒絕。
+  在 activityLock 內一次完成，順序為：
+  requireRestartable() 階段檢查 → 匯入或寫回進行中檢查 →
+  清除題目與匯入來源（QuestionBank）、作答與順位（SubmissionBook）、
+  判定與標記（ResultDecisionBook）、匯出紀錄（ActivityExportState）
+  → restartTransition() 階段回到「準備中」→
+  推送 phase_changed（全部）→ questions_updated(null)（老師）→ view_updated（全部）。
+  保留：組別清單與名稱、老師登入；
+  學生維持在原組別、不被踢出，身分與 token 持續有效
+  （已與 OpenSpec 組對齊）
+end note
+
+ExportRouter ..> ResultConfirmationService : exportSnapshot()（持鎖取快照）
+ExportRouter ..> ActivityPhaseManager : 確認「結果已公布」
+ExportRouter ..> CsvExporter : 鎖外組檔
+ExportRouter ..> WritebackService : 寫回計畫、寫回
+ExportRouter --> ActivityExportState : 記錄 csvExportedAt
+ExportRouter --> AppState : 短暫取得 activityLock；exportClock
+ExportRouter --> ViewProjector : 匯出後推送老師 view
+CsvExporter ..> ExportRow : 建立
+ResultConfirmationService ..> SubmissionBook : 各組答案與順位
+ResultConfirmationService ..> QuestionBank : 題目順序
+
+WritebackService --> AppState : 開始與結束時短暫取得 activityLock
+WritebackService ..> ResultConfirmationService : 勝出答案
+WritebackService ..> QuestionBank : 作答格位置與匯入時版面
+WritebackService --> SheetsGateway : 重讀／確認權限／寫入
+WritebackService ..> VerifyLayout : 第二段寫入前比對版面
+VerifyLayout ..> GuidedNotesParser : 重新辨識版面
+WritebackService ..> PlanOutcome : 建立
+PlanOutcome --> WritebackPlan
+PlanOutcome --> ReadError
+WritebackService ..> WritebackPlan : 建立
+WritebackPlan "1" *-- "*" WritebackCell
+WritebackService ..> CellWrite : 建立
+WritebackService ..> LayoutMismatch : 比對產生
+WritebackService ..> WritebackResult : 建立
+WritebackResult --> WritebackStatus
+WritebackResult --> WritebackErrorCode
+SheetsGateway ..> WriteOutcomeUnknown : 拋出
+WritebackService ..> ExportErrorCode : 開始前拒絕
+WritebackService --> ActivityExportState : writebackInProgress／lastWriteback
+WritebackService --> ViewProjector : 推送老師 view（export 區塊）
+WritebackCell ..> AnswerCell : 位置來自匯入時記錄
+
+RestartService --> AppState : 取得 activityLock
+RestartService ..> GuidedNotesImportService : 匯入進行中則拒絕
+RestartService --> QuestionBank : clear()
+RestartService --> SubmissionBook : clear()
+RestartService --> ResultDecisionBook : clear()
+RestartService --> ActivityExportState : clear()
+RestartService ..> SessionRegistry : 不修改（學生留在原組別，身分有效）
+RestartService ..> GroupRegistry : 不修改（保留組別設定）
+RestartService --> ActivityPhaseManager : requireRestartable()、\nrestartTransition()（已結束／結果已公布 → 準備中）
+RestartService --> PhaseBroadcaster : phase_changed（全部）→\nquestions_updated(null)（老師）
+RestartService --> ViewProjector : view_updated（全部；學生為準備中）
+RestartService ..> ExportErrorCode : RESTART_NOT_ALLOWED／RESTART_BLOCKED
+
+AppState *-- ActivityExportState
+QuestionBank ..> GuidedNotesImport
+GuidedNotesImport ..> AnswerCell
+@enduml

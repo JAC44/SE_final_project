@@ -67,7 +67,7 @@ else 準備中
     Parser -> Parser : findQuestionCells：題號欄中的 1／1.／Q1／第1題／第一題…\n（值可能是字串或數字，先 normalizeCell；可縱向合併）
     loop 每個題號格
       Parser -> Parser : questionRowRange：到下一題號之前，\n排除分隔列與空白列
-      Parser -> Parser : answerCellsIn：範圍內作答欄每個儲存格\n（合併取左上角，不看內容）
+      Parser -> Parser : answerCellsIn（由 005 修訂）：範圍內每一列取目標格：\n合併取左上角；最左格是小題標號且右側有格 → 標號右邊的格；其他 → 最左格\n（只看最左格，不看右格內容）
       loop 每個作答格（補充：題目敘述）
         Parser -> Parser : descriptionOf：作答格涵蓋列範圍（縱向合併含所有列）內敘述欄的非空儲存格，\n依列順序以換行串接（合併只取左上角一次）\n→ 顯示文字 text()（不做 NFKC）、去除前後空白、保留換行、超過 500 字截斷並標記；\n沒有敘述欄或空白 → 空字串（不是錯誤）
       end

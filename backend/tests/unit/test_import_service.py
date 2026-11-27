@@ -20,7 +20,7 @@ async def test_success_replaces_question_bank_and_returns_summary(state):
     assert state.question_bank.current().spreadsheet_id == (
         "1AbCdEfGhIjKlMnOpQrStUvWxYz0123456789_-aBc"
     )
-    assert [c.cell for c in state.question_bank.answer_cells_of("2")] == ["G8", "G9"]
+    assert [c.cell for c in state.question_bank.answer_cells_of("2")] == ["H8", "H9"]  # 由 005 修訂：原為 G8、G9（標號）
 
 
 async def test_reimport_replaces_everything(state, fake_gateway):

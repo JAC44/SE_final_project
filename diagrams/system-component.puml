@@ -18,7 +18,7 @@ node "瀏覽器（本機多分頁）" {
     [老師控制台\n(階段控制 / 組別管理)] as TConsole
     [題目匯入畫面 (SF2)] as TImport
     [作答狀況與結果確認畫面 (SF3＋4)] as TResult
-    [匯出畫面 (SF5)] as TExport
+    [匯出、寫回與重新開始畫面 (SF5)] as TExport
   }
   package "學生前端" as StudentUI {
     [組別加入畫面] as SJoin
@@ -56,9 +56,11 @@ node "本機伺服器" {
     [資訊投影\nViewProjector\n(依角色 × 階段產生可見內容，唯一來源)] as SView
     [作答相關通知\nAnswerBroadcaster] as ABC
   }
-  package "子功能 5：匯出" as SF5 {
-    [CSV 匯出器] as Csv
-    [Guided Notes 回寫器] as Writer
+  package "子功能 5：結果匯出與重新開始" as SF5 {
+    [CSV 匯出器\nCsvExporter（csv_export 模組純函式）\n(UTF-8 BOM、防公式注入、答案欄 Excel 型別防護；\n匯出端點持鎖取快照、exportClock 計時)] as Csv
+    [寫回服務\nWritebackService\n(開始與結束短暫持鎖、Google 期間不持鎖；\nverify_layout 重讀比對版面、RAW 純文字寫入；\npreparePlan 回 PlanOutcome 含 ReadError)] as Writer
+    [重新開始服務\nRestartService\n(已結束／結果已公布 → 準備中)] as Restart
+    [本場匯出狀態\nActivityExportState] as ExportState
   }
   [活動狀態儲存（執行期記憶體）] as Store
 }
@@ -96,6 +98,8 @@ HttpApi --> Submit
 HttpApi --> Judge
 HttpApi --> Csv
 HttpApi --> Writer
+HttpApi --> Restart
+TExport ..> SessionProv : 訂閱寫回結果（只有老師）
 RtChannel --> Sessions
 RtChannel --> Groups : 老師快照的組別人數
 RtChannel --> Phase : 快照的目前階段
@@ -142,10 +146,22 @@ SView ..> Phase
 SView ..> Groups : 老師 view 的全部組別代碼
 ABC --> SView : 每個推送對象 project()
 ABC --> Broadcaster : 沿用連線清單
-Csv --> Judge
-Writer --> Judge
-Writer --> QBank : 取得作答格位置
-Writer --> Gateway : 寫回勝出答案
+Csv --> Judge : 確認結果（只在結果已公布）
+Csv ..> Submissions : 各組答案與順位
+Csv --> ExportState : 記錄已匯出
+Writer --> Judge : 勝出答案
+Writer --> QBank : 匯入時記錄的作答格位置與版面
+Writer --> Gateway : 確認編輯權限、寫入前重讀、\n純文字寫入勝出答案
+Writer --> Detector : 重新辨識並比對版面
+Writer --> ExportState : 寫回進行中／最後結果
+Writer --> Broadcaster : 寫回結果（只送老師）
+Restart ..> NotesReader : 匯入進行中則拒絕
+Restart --> QBank : 清空
+Restart --> Submissions : 清空
+Restart --> Decisions : 清空
+Restart --> ExportState : 清空
+Restart --> Phase : requireRestartable()、restartTransition()\n已結束／結果已公布 → 準備中（共用鎖內）；\n準備中、搶答中拒絕
+Restart --> Broadcaster : 階段變更與新 view 推送給所有老師與學生\n（組別保留；學生留在原組別、身分有效）
 
 Sessions --> Store
 Groups --> Store
@@ -153,6 +169,7 @@ Phase --> Store
 QBank --> Store
 Submissions --> Store
 Decisions --> Store
+ExportState --> Store
 
 note bottom of SF1
   子功能 1：已完成
@@ -165,6 +182,13 @@ end note
 note bottom of SF34
   子功能 3＋4：後端與前端已實作（specs/004-answering-and-results）
   搶答中學生只收到題目與本組狀態；已結束只看到「老師確認中」；
-  公布後所有人看到結果。子功能 5 套件為後續預留
+  公布後所有人看到結果
+end note
+
+note bottom of SF5
+  子功能 5：後端與前端已實作（specs/005-export-and-restart），人工驗證待執行
+  匯出與寫回只在「結果已公布」、只限老師；
+  重新開始只在「已結束」「結果已公布」，回到「準備中」；
+  由 005 修訂「結果已公布為終止階段」
 end note
 @enduml

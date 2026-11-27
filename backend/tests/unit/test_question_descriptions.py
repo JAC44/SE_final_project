@@ -269,9 +269,10 @@ def test_description_column_content_that_looks_like_numbers_is_never_a_question_
 
 # ---- T008：三份範本 ----
 
+# 由 005 修訂：作答格由 G5、G6 改為 H5、H6（G 欄是小題標號）；敘述文字不變
 GROUP_LITERALS = {
-    "G5": "根據文章第一段，小明升級的電腦「大腦」硬體，其英文簡稱是什麼？",
-    "G6": "而他安裝的 Windows 負責管理電腦的軟硬體資源，這種系統軟體統稱為什麼？",
+    "H5": "根據文章第一段，小明升級的電腦「大腦」硬體，其英文簡稱是什麼？",
+    "H6": "而他安裝的 Windows 負責管理電腦的軟硬體資源，這種系統軟體統稱為什麼？",
 }
 VARIATION_EXPECTED = {"Q1": ["E3"], "Q2": ["E4", "E5"], "Q3": ["E6"]}
 

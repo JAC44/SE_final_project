@@ -12,7 +12,7 @@
 | `PREPARING` | 準備中（初始） |
 | `ANSWERING` | 搶答中 |
 | `ENDED` | 已結束 |
-| `RESULT_PUBLISHED` | 結果已公布（終止，無出邊） |
+| `RESULT_PUBLISHED` | 結果已公布（終止，無出邊）。**[由 005 修訂](../005-export-and-restart/data-model.md)（D2）**：可重新開始回到準備中，不再是終止階段 |
 
 ### 轉換表（PhaseTransition）
 

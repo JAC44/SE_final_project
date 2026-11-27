@@ -43,3 +43,14 @@ async def end_answering(state: AppState = Depends(get_state)):
 async def publish_result(state: AppState = Depends(get_state)):
     result = await state.result_service.publish()
     return PhaseChangeResponse(accepted=result.accepted, phase=result.phase.name)
+
+
+@router.post(
+    "/phase/restart",
+    response_model=PhaseChangeResponse,
+    dependencies=[Depends(require_teacher)],
+)
+async def restart(state: AppState = Depends(get_state)):
+    """已結束或結果已公布時重新開始：清除題庫與本場資料並回到準備中；組別與所有身分不變。"""
+    result = await state.restart_service.restart()
+    return PhaseChangeResponse(accepted=result.accepted, phase=result.phase.name)
