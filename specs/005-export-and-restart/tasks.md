@@ -188,7 +188,7 @@
 - [x] T044 回歸檢查：執行後端、前端全部測試與 `npm run build`，在 `regression-baseline.md` 記錄完成後數量與新增測試檔，逐檔比對既有測試數量不減少；執行 `git diff --name-status main -- backend/tests "frontend/src/**/*.test.*"`，確認被修改（`M`）的既有測試檔**只有** `backend/tests/unit/test_phase.py`（`backend/tests/fakes/fake_sheets_gateway.py` 為測試替身、列為預期修改另行說明）；**另外逐檔列出依賴 `FakeSheetsGateway` 的子功能 2 與 2 補充測試檔**（以 `git grep -l "FakeSheetsGateway\|fake_gateway" backend/tests` 找出，例如 `test_import_service.py`、`test_import_in_progress_flag.py`、`test_import_vs_open_answering_race.py`、`test_import_errors.py`、`test_questions_api.py`、`test_question_descriptions*.py`），確認每檔的測試數量與 T001 基準相同且全部通過；再以 `git diff main -- backend/tests/unit/test_phase.py` 對照 T001 的「T1、T2 修訂前紀錄」，確認只動了 T1、T2 且仍為完全相等或更嚴格的斷言、都有 `# 由 005 修訂`；前端既有測試一行未改
 - [x] T045 [P] 機敏資料檢查：`test_no_secrets_leak.py`、`noBrowserStorage.test.tsx`、`test_no_cookies.py` 未修改且通過；`T002` 授權範圍測試通過；以 `git grep` 確認新程式、測試與文件沒有金鑰內容、金鑰檔路徑、`private_key` 或真實試算表 ID
 - [x] T046 [P] 建立 `specs/005-export-and-restart/manual-verification.md`：檔首註明「此任務完成且全部通過前，不可合併子功能 5 的 PR」與「**驗證前須先依 quickstart.md §1 複製一份測試用試算表**（題組版、單題版、格式變化版各一份，分享給服務帳戶並給予編輯者權限；不得使用正式講義）」；複製 quickstart.md §3 的執行紀錄表（執行者、是否熟悉本系統、開始／結束時間、總耗時須在 15 分鐘內、試算表副本名稱）與 M1–M17 表格；**只留模板，所有結果欄位空白**
-- [ ] T047 【由人執行，不可由 AI 填寫】先依 quickstart.md §1 複製測試用試算表，再依 `manual-verification.md` 以真實 Google 試算表與多個瀏覽器分頁逐步執行 M1–M17，填寫實際結果、計時、通過、執行者／日期與執行紀錄；紀錄與截圖不得含金鑰內容、金鑰路徑或試算表 ID；**完成且全部通過前不可合併 PR**
+- [X] T047 【由人執行，不可由 AI 填寫】先依 quickstart.md §1 複製測試用試算表，再依 `manual-verification.md` 以真實 Google 試算表與多個瀏覽器分頁逐步執行 M1–M17，填寫實際結果、計時、通過、執行者／日期與執行紀錄；紀錄與截圖不得含金鑰內容、金鑰路徑或試算表 ID；**完成且全部通過前不可合併 PR**
 - [x] T048 圖表與程式碼一致性驗證（constitution 原則 VIII，最後執行）：依 quickstart.md §4 逐項比對 `diagrams/sf5-class.puml`、`sf5-sequence.puml`、`system-component.puml`、`sf1-class.puml` 與程式碼（類別與方法名稱、寫回三段持鎖、重新開始的檢查順序／清除與保留項目／推送順序、錯誤代碼、轉換表）；有差異則改程式或改圖，執行 `java -jar plantuml.jar "./diagrams/*.puml"` 重新產圖，確認**每張 PNG 的寬與高都小於 4096 px**、圖中沒有方框字元；結果寫入 `specs/005-export-and-restart/diagram-consistency.md`
 
 ## ✋ 檢查點 3（PR 前）
@@ -240,7 +240,7 @@ T001 → Phase 2（T002–T006）→ US3（T007–T014）→ ✋1
 - [X] T053 突變檢查（各做一次、確認有測試轉紅、以 Edit 還原並比對 sha256）：(1) 標號判斷改看右格是否空白；(2) 標號格式放寬到 `1` 或 `1.`；(3) 目標格改回標號格；(4) 合併範圍不取左上角；(5) 單欄範本也套用標號規則；(6) 標號判斷改成看內容是否為空
 - [X] T054 全部後端（1003＋新增）與前端（267）測試通過；`npm run build` 通過；PlantUML 圖表若提到 G5／G6 或作答格定位則同步，重新產生 PNG（寬高 < 4096 px）；結果記入 `diagram-consistency.md`
 - [X] T055 更新 `regression-baseline.md`（Phase 7 測試數量與既有測試修訂清單）
-- [ ] T056 **（人完成）** 重做受影響的人工驗證：005 M5、M8（以及用到題組版位置的其他項）、002 M4、M5、003 的敘述對應；結果記入各自的 manual-verification，不由 Claude 填寫
+- [X] T056 **（人完成）** 重做受影響的人工驗證：005 M5、M8（以及用到題組版位置的其他項）、002 M4、M5、003 的敘述對應；結果記入各自的 manual-verification，不由 Claude 填寫
 
 ---
 
@@ -256,4 +256,4 @@ T001 → Phase 2（T002–T006）→ US3（T007–T014）→ ✋1
 - [X] T061 突變檢查（各做一次、確認有測試轉紅、以 Edit 還原並比對 sha256）：(1) 規則套用到題號欄；(2) 漏掉前導零；(3) 漏掉斜線日期；(4) 漏掉冒號時間；(5) 漏掉科學記號；(6) 一般整數 `42` 也被加單引號；(7) 寫回路徑誤用此規則；(8) 已被防注入處理的答案又被重複加單引號
 - [X] T062 全部後端（1052＋新增）與前端（267）測試通過；圖表若提到 CSV 規則一併更新並重新產生 PNG（寬高 < 4096 px）
 - [X] T063 更新 `regression-baseline.md`（Phase 8 測試數量與既有測試修訂清單）與 `diagram-consistency.md`
-- [ ] T064 **（人完成）** 重做人工驗證 M18（以及重看 M3、M4 的 Excel 顯示）；結果記入 `manual-verification.md`，不由 Claude 填寫
+- [X] T064 **（人完成）** 重做人工驗證 M18（以及重看 M3、M4 的 Excel 顯示）；結果記入 `manual-verification.md`，不由 Claude 填寫
