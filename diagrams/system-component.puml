@@ -57,7 +57,7 @@ node "本機伺服器" {
     [作答相關通知\nAnswerBroadcaster] as ABC
   }
   package "子功能 5：結果匯出與重新開始" as SF5 {
-    [CSV 匯出器\nCsvExporter（csv_export 模組純函式）\n(UTF-8 BOM、防公式注入；\n匯出端點持鎖取快照、exportClock 計時)] as Csv
+    [CSV 匯出器\nCsvExporter（csv_export 模組純函式）\n(UTF-8 BOM、防公式注入、答案欄 Excel 型別防護；\n匯出端點持鎖取快照、exportClock 計時)] as Csv
     [寫回服務\nWritebackService\n(開始與結束短暫持鎖、Google 期間不持鎖；\nverify_layout 重讀比對版面、RAW 純文字寫入；\npreparePlan 回 PlanOutcome 含 ReadError)] as Writer
     [重新開始服務\nRestartService\n(已結束／結果已公布 → 準備中)] as Restart
     [本場匯出狀態\nActivityExportState] as ExportState

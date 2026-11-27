@@ -90,6 +90,8 @@ end note
 class CsvExporter <<CSV 匯出器（services/csv_export.py 模組純函式，不是有狀態的類別）>> {
   +buildRows(numbers, submissions, decisions): List<ExportRow>
   +guardFormula(value: String): String（只在 CSV 路徑）
+  +guardAnswer(value: String): String（只給答案欄；先 guardFormula，已處理就不重複）
+  +guardExcelText(value: String): String（前導零、超過 15 位、/ - : 連接的數字、科學記號 → 前置單引號）
   +toCsvBytes(rows): bytes
   +filename(now): (中文檔名, 英數備援檔名)
   +contentDisposition(now): String
@@ -110,6 +112,7 @@ note right of CsvExporter
   UTF-8 ＋ BOM；CRLF；含逗號、雙引號、CR、LF 的欄位加雙引號。
   題號、組別、答案、本題判定以半形 = + - @ Tab CR LF 開頭
   → 前置單引號（無數字例外；先防注入、再引號）。
+  答案欄另有 Excel 型別防護（由 005 修訂）：寫回路徑不呼叫。
   檔名 搶答結果_YYYYMMDD-HHmmss.csv（filename* UTF-8），
   備援 quiz-results_YYYYMMDD-HHmmss.csv（filename）。
   ExportRouter 在 activityLock 內確認階段、呼叫 exportSnapshot 取快照、

@@ -199,6 +199,19 @@ async def test_raw_values_are_written_verbatim_without_a_leading_quote(text):
     assert snapshot.sheets[0].text(1, 2) == text
 
 
+@pytest.mark.parametrize("text", ["001", "007", "1/2", "5/5/5", "1-2", "2026-11-26", "3:30", "1e5", "2.5E-3", "12345678901234567890"])
+async def test_excel_misread_answers_are_written_verbatim_and_never_get_the_csv_quote(text):
+    # 由 005 修訂（新增）：CSV 對這些答案加單引號（test_csv_excel_guard.py），寫回路徑不加
+    from app.services.csv_export import to_csv_bytes  # noqa: F401  確認 CSV 路徑存在，兩條路徑各自獨立
+
+    answers = {("Group1", q): [text] * n for q, n in (("1", 2), ("2", 1), ("3", 2))}
+    state, gateway = await finished(answers=answers)
+    await state.writeback_service.execute()
+    for a1 in ("C2", "C3", "C5", "C7", "C8"):
+        stored = cell(gateway, SHEET, a1)
+        assert stored == text and not stored.startswith("'")
+
+
 async def test_writeback_values_differ_from_the_csv_values_for_formula_like_answers():
     from app.services.csv_export import guard_formula
 

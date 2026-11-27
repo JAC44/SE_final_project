@@ -241,3 +241,19 @@ T001 → Phase 2（T002–T006）→ US3（T007–T014）→ ✋1
 - [X] T054 全部後端（1003＋新增）與前端（267）測試通過；`npm run build` 通過；PlantUML 圖表若提到 G5／G6 或作答格定位則同步，重新產生 PNG（寬高 < 4096 px）；結果記入 `diagram-consistency.md`
 - [X] T055 更新 `regression-baseline.md`（Phase 7 測試數量與既有測試修訂清單）
 - [ ] T056 **（人完成）** 重做受影響的人工驗證：005 M5、M8（以及用到題組版位置的其他項）、002 M4、M5、003 的敘述對應；結果記入各自的 manual-verification，不由 Claude 填寫
+
+---
+
+## Phase 8：人工驗證發現的修訂 — CSV 答案欄的 Excel 型別防護（T057–T064）
+
+**原因**：人工驗證 M3、M4 後發現：CSV 以 Excel 直接開啟時，答案 `1/2` 顯示為 `2-Jan`、`5/5/5` 顯示為 `5/5/2005`、`001` 顯示為 `1`。這是 Excel 開啟 CSV 的自動型別轉換，檔案內文字正確；寫回 Google 試算表為 RAW，不受影響。
+規則見 [contracts/csv-format.md](./contracts/csv-format.md)「Excel 型別轉換防護」。取捨與先前接受的 `'-5` 一致：這類答案在 CSV 中顯示成帶單引號的文字。
+
+- [X] T057 [P] 文件修訂（用 Edit，標註「由 005 修訂」）：`spec.md`（Clarifications、邊界情況、FR-008、Assumptions）、`contracts/csv-format.md`（規則、範例、測試案例）、`data-model.md`（CSV 欄位表）、`research.md` R6、`plan.md`（CSV 列）、`quickstart.md` 與 `manual-verification.md` 新增 M18（結果欄位維持空白）；圖表 `sf5-class.puml`、`sf5-sequence.puml`、`system-component.puml` 同步
+- [X] T058 先寫測試並確認紅燈（`backend/tests/unit/test_csv_excel_guard.py`；寫回對照案例加在 `test_writeback_service.py`）：加單引號的案例（`1/2`、`5/5/5`、`001`、`007`、`00`、`1-2`、`2026-11-26`、`3:30`、`1e5`、`2.5E-3`、20 位數字、前後有空白的 `001`）；不加的案例（`42`、`3.14`、`0`、`作業系統`、`1/2 是對的`、`=1+1`、`-5` 不重複加、Tab 開頭的 `001` 只有一個單引號）；題號、組別欄不受影響；寫回路徑 `001`、`1/2` 原樣寫入
+- [X] T059 實作 `backend/app/services/csv_export.py`：`guard_excel_text`、`guard_answer`；`to_csv_bytes` 只對答案欄使用；`writeback.py` 不修改
+- [X] T060 既有測試只在規則必然改變的地方修訂並加註 `# 由 005 修訂`；不放寬、不刪除、不 skip（以 `git diff` 列出）
+- [X] T061 突變檢查（各做一次、確認有測試轉紅、以 Edit 還原並比對 sha256）：(1) 規則套用到題號欄；(2) 漏掉前導零；(3) 漏掉斜線日期；(4) 漏掉冒號時間；(5) 漏掉科學記號；(6) 一般整數 `42` 也被加單引號；(7) 寫回路徑誤用此規則；(8) 已被防注入處理的答案又被重複加單引號
+- [X] T062 全部後端（1052＋新增）與前端（267）測試通過；圖表若提到 CSV 規則一併更新並重新產生 PNG（寬高 < 4096 px）
+- [X] T063 更新 `regression-baseline.md`（Phase 8 測試數量與既有測試修訂清單）與 `diagram-consistency.md`
+- [ ] T064 **（人完成）** 重做人工驗證 M18（以及重看 M3、M4 的 Excel 顯示）；結果記入 `manual-verification.md`，不由 Claude 填寫

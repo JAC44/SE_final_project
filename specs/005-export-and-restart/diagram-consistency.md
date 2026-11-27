@@ -54,3 +54,9 @@
 - 更新：`diagrams/sf2-class.puml`（`SheetLayout.answerEndColumn`、`GuidedNotesParser` 的 `isSubLabel`／`answerRangeEnd`／`targetCol`、備註第 5 點）與 `diagrams/sf2-sequence.puml`（`answerCellsIn`）。
 - sf5-class、sf5-sequence、system-component 不涉及作答格如何定位（只用「匯入時記錄的作答格位置」），不需修改；`diagrams` 中沒有任何 `G5`／`G6` 字面值。
 - 重新產生 sf2-class、sf2-sequence 的 PNG：4000×1138、2735×4000（寬高皆 < 4096）；其餘圖的 PNG 沒有變動。sf2-class 已縮圖目視檢視，沒有方框字元（限制同上，未逐字放大）。
+
+## Phase 8 補記（T062：CSV 答案欄 Excel 型別防護，由 005 修訂）
+
+- 更新：`sf5-class.puml`（`CsvExporter` 新增 `guardAnswer`、`guardExcelText` 與備註）、`sf5-sequence.puml`（CSV 防注入步驟加入答案欄型別防護）、`system-component.puml`（CSV 匯出器註解）。
+- 程式碼：`csv_export.py` 新增 `guard_excel_text`、`guard_answer`，`to_csv_bytes` 只對答案欄使用；`writeback.py` 未修改，寫回仍是 RAW。
+- 重新產生 PNG：sf5-class 3949×4000、sf5-sequence 4046×3882、system-component 3999×1292（寬高皆 < 4096）；其餘圖未改動。未逐字放大檢視是否有方框字元，只有新增的中文備註行，字型與既有行相同。

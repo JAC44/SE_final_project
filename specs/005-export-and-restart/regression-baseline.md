@@ -175,3 +175,14 @@ CSV 與寫回服務先建立只含 `raise NotImplementedError("T018"／"T028")` 
 
 其餘既有測試（含 `test_phase.py` 的 T1、T2、前端 267 個）本階段未改。
 修訂前逐檔確認：以上位置斷言中，`GROUP_EXPECTED` 與 `GROUP_LITERALS` 是由範本讀出的預期值常數（其他檔案共用），其餘為字面值。
+
+## Phase 8 完成後的結果（T057–T063，人工驗證發現的 CSV 答案欄 Excel 型別防護）
+
+| 項目 | 修訂前 | 修訂後 |
+|------|--------|--------|
+| 後端測試 | 1052 passed | **1114 passed**（新增 62：`test_csv_excel_guard.py` 52 個新檔；`test_writeback_service.py` 末端新增 1 個參數化測試共 10 個案例） |
+| 前端測試 | 267 passed（30 檔） | 267 passed（30 檔），一行未改 |
+
+- **既有測試修訂：無**。規則只對先前測試沒涵蓋的答案值（`1/2`、`001` 等）加單引號；既有 `test_csv_export.py`、`test_export_api.py` 的案例（`=SUM(A1:A3)`、`-5`、中文、一般文字）結果都不變。`test_writeback_service.py` 只在 `test_writeback_values_differ_from_the_csv_values_for_formula_like_answers` 之前新增測試，沒有改動既有測試。
+- 紅燈：`test_csv_excel_guard.py` 52 個中 22 個失敗（尚無 `guard_answer`、`guard_excel_text`，答案未加單引號）；其餘 30 個是「行為不變」的守門測試（一般整數與小數、文字答案、防注入不重複、題號與組別欄不受影響），以突變 (1)、(6)、(8) 證明測得到。寫回對照的 10 個案例一開始就綠燈（寫回本來就是 RAW），以突變 (7) 證明測得到。
+- 突變（`csv_export.py` 原 sha256 `162d431b…`、`writeback.py` 原 sha256 `7e41549d…`，皆還原並比對一致）：(1) 題號欄也套用 → 1 紅；(2) 漏前導零 → 9 紅；(3) 漏斜線日期 → 5 紅；(4) 漏冒號時間 → 2 紅；(5) 漏科學記號 → 3 紅；(6) `42` 也加單引號 → 6 紅；(7) 寫回路徑誤用 `guard_answer` → 14 紅；(8) 已被防注入處理的答案又重複加單引號 → 3 紅。

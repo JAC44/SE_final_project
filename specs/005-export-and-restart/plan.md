@@ -65,7 +65,7 @@
 | 結果不明 | 連線類例外 → 重讀比對 → `INTERRUPTED` ＋ 已寫入／未確認清單；不自動還原 | R3 |
 | 版面比對 | 重新辨識後比對工作表、題號與題號格、作答格數量與位置 | R4 |
 | 測試替身 | `FakeSheetsGateway` 可變狀態、批次原子性、失敗模式、版面變更輔助 | R5 |
-| CSV | 標準 `csv`、QUOTE_MINIMAL、CRLF、BOM；`guard_formula` 只在 CSV 路徑 | R6 |
+| CSV | 標準 `csv`、QUOTE_MINIMAL、CRLF、BOM；`guard_formula` 只在 CSV 路徑；答案欄另有 Excel 型別防護 `guard_answer`（[由 005 修訂](./contracts/csv-format.md)，人工驗證發現 `1/2`、`001` 被 Excel 轉型，Phase 8） | R6 |
 | 檔名 | `filename`（英數）＋ `filename*`（UTF-8 中文）；前端 fetch ＋ Blob 下載 | R7 |
 | 重新開始 | 新增兩條轉換；一次持鎖：檢查 → 清除 → 轉換 → 推送；組別與身分不動 | R8 |
 | 錯誤 | 開始前拒絕用 HTTP 409；寫回開始後一律 200 ＋ `WritebackResult` | R9 |

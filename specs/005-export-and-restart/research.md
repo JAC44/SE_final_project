@@ -79,7 +79,8 @@
 - `guard_formula`：值以半形 `=`、`+`、`-`、`@`、`\t`、`\r`、`\n` 開頭時前置 `'`；套用到題號、組別、答案、本題判定；作答格序號、搶答順位為程式產生的整數，不需處理；「是否勝出」為固定的「是／否」。
 - 引號處理：Python 標準 `csv` 模組，`quoting=csv.QUOTE_MINIMAL`、`lineterminator="\r\n"`（含逗號、雙引號、CR、LF 的欄位自動加雙引號，內部雙引號重複）。順序為先 `guard_formula` 再交給 `csv`。
 - 編碼：`"﻿"` ＋ 內容，以 UTF-8 編碼成位元組。
-- **防注入只在 CSV 路徑**：寫回路徑不呼叫 `guard_formula`，以 RAW 寫入原文（R2）。兩條路徑各自有測試，並有一個測試確認寫回的值不含前置單引號。
+- **Excel 型別防護**（[由 005 修訂](./contracts/csv-format.md)，人工驗證發現）：新增 `guard_excel_text(value)` 與 `guard_answer(value)`（先 `guard_formula`，若已被處理就直接回傳，否則套用 `guard_excel_text`）；`to_csv_bytes` 只對答案欄呼叫 `guard_answer`，其他欄位仍只用 `guard_formula`。規則為去除前後空白後整串符合五類之一（前導零整數、超過 15 位純數字、`/` 或 `-` 連接的數字、`:` 連接的數字、科學記號）就在原值前加 `'`。
+- **防注入只在 CSV 路徑**：寫回路徑不呼叫 `guard_formula`、`guard_answer`，以 RAW 寫入原文（R2）。兩條路徑各自有測試，並有一個測試確認寫回的值不含前置單引號。
 
 ## R7. 檔名與下載
 

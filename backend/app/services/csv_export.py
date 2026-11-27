@@ -1,12 +1,13 @@
 """CSV 匯出：純函式（research R6、R7，contracts/csv-format.md）。只用標準 csv 與 urllib.parse。
 
-**防公式注入只屬於 CSV 路徑**（``guard_formula``）。寫回路徑（writeback.py）以 RAW 寫入原文，不呼叫這裡的任何函式。
+**防公式注入與 Excel 型別防護只屬於 CSV 路徑**（``guard_formula``、``guard_answer``；後者只用在答案欄）。寫回路徑（writeback.py）以 RAW 寫入原文，不呼叫這裡的任何函式。
 """
 
 from __future__ import annotations
 
 import csv
 import io
+import re
 from datetime import datetime
 from urllib.parse import quote
 
@@ -18,6 +19,15 @@ NO_CORRECT_LABEL = "無人答對"
 YES, NO = "是", "否"
 # 半形 = + - @ Tab CR LF 開頭的值前置單引號（無數字例外；全形不處理）
 _FORMULA_PREFIXES = "=+-@\t\r\n"
+# Excel 開啟 CSV 會自動轉型的答案（只用半形數字；由 005 修訂）：
+#   前導零整數、超過 15 位的純數字、數字以 / 或 - 連接、數字以 : 連接、科學記號
+_EXCEL_MISREAD = re.compile(
+    r"0[0-9]+"
+    r"|[0-9]{16,}"
+    r"|[0-9]+(?:[/-][0-9]+)+"
+    r"|[0-9]+(?::[0-9]+)+"
+    r"|(?:[0-9]+\.?[0-9]*|\.[0-9]+)[eE][+-]?[0-9]+"
+)
 
 
 def build_rows(
@@ -61,6 +71,27 @@ def guard_formula(value: str) -> str:
     return value
 
 
+def guard_excel_text(value: str) -> str:
+    """答案去除前後空白後，整串會被 Excel 自動轉型時，在原值最前面前置 ``'``（由 005 修訂，人工驗證發現）。
+
+    只判斷「會被轉型」的五類；不處理 = + - @ Tab CR LF 開頭（那是 ``guard_formula`` 的事）。
+    """
+    if _EXCEL_MISREAD.fullmatch(value.strip()):
+        return "'" + value
+    return value
+
+
+def guard_answer(value: str) -> str:
+    """**只給 CSV 答案欄用**：先防公式注入；已被處理就直接回傳（不重複加單引號），否則套用 Excel 型別防護。
+
+    寫回路徑（writeback.py）不呼叫這裡的任何函式。
+    """
+    guarded = guard_formula(value)
+    if guarded != value:
+        return guarded
+    return guard_excel_text(value)
+
+
 def to_csv_bytes(rows: list[ExportRow]) -> bytes:
     """UTF-8（檔首 BOM）、列尾 CRLF；先防注入，再交給 csv 模組加引號（含逗號、雙引號、CR、LF 的欄位）。"""
     buffer = io.StringIO(newline="")
@@ -72,7 +103,7 @@ def to_csv_bytes(rows: list[ExportRow]) -> bytes:
                 guard_formula(row.question_number),
                 guard_formula(row.group_code or ""),
                 "" if row.cell_index is None else str(row.cell_index),
-                guard_formula(row.answer or ""),
+                guard_answer(row.answer or ""),
                 "" if row.rank is None else str(row.rank),
                 YES if row.is_winner else NO,
                 guard_formula(row.question_decision),

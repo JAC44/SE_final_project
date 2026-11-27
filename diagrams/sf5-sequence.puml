@@ -33,7 +33,7 @@ else 結果已公布
   API -> Confirm : exportSnapshot()（持鎖取快照）
   API -> API : 以 exportClock 記錄 csvExportedAt；釋放 activityLock
   API -> Csv : 鎖外組檔（csv_export 模組純函式）：buildRows\n一題 × 一組 × 一個作答格（只列有送出的組）；\n無人送出的題目 1 列；依題目 → 順位 → 作答格排序
-  Csv -> Csv : 題號、組別、答案、本題判定以半形 = + - @ Tab CR LF 開頭 → 前置單引號；\n再依 CSV 規則加雙引號；CRLF；UTF-8 ＋ BOM（toCsvBytes）
+  Csv -> Csv : 題號、組別、答案、本題判定以半形 = + - @ Tab CR LF 開頭 → 前置單引號；\n答案欄另對 Excel 會轉型的值（1/2、001、3:30、1e5 等）前置單引號（guardAnswer，已處理者不重複）；\n再依 CSV 規則加雙引號；CRLF；UTF-8 ＋ BOM（toCsvBytes）
   Csv --> API : CSV 位元組；contentDisposition(now)
   API -> BC : 推送老師 view（export.csvExportedAt）
   API --> TUI : 200 text/csv；Content-Disposition：\nfilename 為 quiz-results_YYYYMMDD-HHmmss.csv（英數備援）；\nfilename* 為 UTF-8 編碼的 搶答結果_YYYYMMDD-HHmmss.csv
