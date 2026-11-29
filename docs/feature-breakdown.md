@@ -43,6 +43,6 @@ PR 編號取自 `main` 的 merge commit（`Merge pull request #1`～`#6`）；#4
 | 2 | 自動測試：新增後端 249、前端 36（累計後端 335、前端 70）；真實 Google 試算表人工驗證 M1–M13 |
 | 2 補充 | 自動測試：新增後端 86、前端 21（累計後端 421、前端 91），子功能 1、2 既有測試全部通過；人工驗證 D1–D12 |
 | 3＋4 | 自動測試：後端 421 → 722、前端 91 → 195（累計），既有測試除 `specs/004-answering-and-results/regression-baseline.md` 記錄的 E1–E5 修訂外全部通過；人工驗證 H1–H16（已完成，見 `manual-verification.md`） |
-| 5 | 自動測試：後端 722 → 1114、前端 195 → 267（累計；既有測試只修訂 `test_phase.py` 的 T1、T2 等 `regression-baseline.md` 所列項目）；人工驗證 M1–M18（已完成，見 `manual-verification.md`） |
+| 5 | 自動測試：後端 722 → 1114、前端 195 → 267（累計；既有測試共修訂兩批，皆加註「由 005 修訂」、沒有放寬或刪除任何斷言、前端 195 個一行未改：(1) `test_phase.py` 的 T1、T2（階段轉換表）；(2) 作答格定位修訂（人工驗證 M5 發現，見 [`changes-to-002.md`](../specs/005-export-and-restart/contracts/changes-to-002.md)）使題組範本題 1、2 的位置斷言由 G 欄改為 H 欄，涉及 9 個後端測試檔，細節見 [`regression-baseline.md`](../specs/005-export-and-restart/regression-baseline.md)）；人工驗證 M1–M18（已完成，見 `manual-verification.md`） |
 
 測試數量以各 PR 合併時的 `uv run pytest` 與 `npm test` 結果為準。
