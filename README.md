@@ -1,17 +1,38 @@
 # Vibe Coding 課堂搶答系統
 
 課堂搶答系統：老師登入後管理組別並切換活動階段，學生以組別代碼加入，所有分頁即時同步階段。
-目前完成**子功能 1**（登入、組別加入與活動階段同步）與**子功能 2**（老師直接從 Google 試算表匯入 Guided Notes 題目）；
-搶答流程（3）、結果確認（4）、匯出（5）尚未實作。
+**5 個子功能（編號依 [`docs/feature-breakdown.md`](./docs/feature-breakdown.md)）已全部完成並合併**：
+
+1. 子功能 1：登入、組別加入與活動階段同步
+2. 子功能 2：老師直接從 Google 試算表匯入 Guided Notes 題目
+3. 子功能 2 補充：題目敘述匯入
+4. 子功能 3＋4：搶答與結果確認
+5. 子功能 5：結果匯出（CSV、寫回 Guided Notes）與重新開始
+
+子功能 1 的人工驗證（任務 T072、T073）尚未執行。
 
 - 前端：React + TypeScript（Vite）
 - 後端：Python FastAPI（Uvicorn），狀態全部存在記憶體，重啟即清空
-- 設計文件：[`specs/001-login-group-phase-sync/`](./specs/001-login-group-phase-sync/)、
-  [`specs/002-guided-notes-import/`](./specs/002-guided-notes-import/)，圖表在 [`diagrams/`](./diagrams/)
+
+## 文件
+
+| 子功能 | spec 資料夾 | 設計文件 | 人工驗證紀錄 |
+|--------|-------------|----------|--------------|
+| 1 登入、組別、階段同步 | `specs/001-login-group-phase-sync` | [`specs/001-login-group-phase-sync/`](./specs/001-login-group-phase-sync/) | [`manual-verification.md`](./specs/001-login-group-phase-sync/manual-verification.md)（T072、T073 尚未執行） |
+| 2 Guided Notes 匯入 | `specs/002-guided-notes-import` | [`specs/002-guided-notes-import/`](./specs/002-guided-notes-import/) | [`manual-verification.md`](./specs/002-guided-notes-import/manual-verification.md) |
+| 2 補充 題目敘述匯入 | `specs/003-question-descriptions` | [`specs/003-question-descriptions/`](./specs/003-question-descriptions/) | [`manual-verification.md`](./specs/003-question-descriptions/manual-verification.md) |
+| 3＋4 搶答與結果確認 | `specs/004-answering-and-results` | [`specs/004-answering-and-results/`](./specs/004-answering-and-results/) | [`manual-verification.md`](./specs/004-answering-and-results/manual-verification.md) |
+| 5 結果匯出與重新開始 | `specs/005-export-and-restart` | [`specs/005-export-and-restart/`](./specs/005-export-and-restart/) | [`manual-verification.md`](./specs/005-export-and-restart/manual-verification.md) |
+
+- [`docs/feature-breakdown.md`](./docs/feature-breakdown.md)：系統簡介與五個子功能的拆分、依賴關係與驗證方式。
+- [`diagrams/`](./diagrams/)：各子功能的 PlantUML 類別圖、時序圖（`.puml` 原始檔與 `.png`）與 `system-component` 系統元件圖。
+- 專案原則：[`.specify/memory/constitution.md`](./.specify/memory/constitution.md)。
 
 ## 啟動
 
-需要 Python 3.12+、[uv](https://docs.astral.sh/uv/)、Node.js 20+。
+**最低需求**（依 `backend/pyproject.toml` 的 `requires-python`，前端沒有宣告 `engines`）：Python 3.12 以上、[uv](https://docs.astral.sh/uv/)、Node.js 與 npm（較新的版本；前端依賴 React 19、Vite 8、Vitest 5、TypeScript 7）。
+
+**已驗證環境**：Windows 10、Python 3.14.7、uv 0.13.1、Node.js 24.22.0、npm 11.19.1；後端 FastAPI 0.165.0（依 `backend/uv.lock`）。
 
 後端（終端機 1）：
 
@@ -35,6 +56,61 @@ npm run dev
 ## 示範帳密
 
 老師帳號 `T001`、密碼 `T001`。**僅供本機示範使用，不得用於任何實際環境。**
+
+## 功能操作說明
+
+活動階段依序為「準備中 → 搶答中 → 已結束 → 結果已公布」，所有分頁即時同步。
+
+**老師匯入題目**（準備中）
+1. 登入後在控制台建立組別，學生用組別代碼加入。
+2. 在「匯入題目」貼上 Google 試算表連結或 ID，按「匯入」；成功後顯示題數與作答格。
+3. 可重新匯入（完全取代舊題目）；沒有題目不能開啟搶答。匯入時會一併讀取各作答格的題目敘述；準備中只有老師看得到題目與敘述（確認畫面可收合，沒有敘述時顯示「（無題目敘述）」），學生收不到任何題目資訊。敘述一律以純文字顯示（保留換行，標籤與網址逐字顯示，過長會截斷並標示）。
+
+**開啟與結束搶答**
+1. 準備中且已匯入題目時，老師按「開啟搶答」，學生收到題號、題目敘述與各題作答格數（搶答中才加入的學生也是）。
+2. 老師按「結束搶答」，之後學生不能再送出。
+
+**學生作答**
+1. 學生用組別代碼加入，搶答中看到題目並作答。
+2. 一題有多個作答格（題組）時，**整題一次送出**，不能只送其中一格。
+3. 每個作答格最多 **200 字**（去除前後空白後以字元計）；超過會拒絕並指出是哪一格。
+4. **每組每題只能送出一次**，送出後不可撤回或修改；每格不可空白（同題組內任一格不合格，整題被拒絕）。
+
+**結果確認與公布**
+1. 搶答結束後，學生只看到「老師確認中」；老師看到每題的送出順序與各組答案，預設由順位 1 的組別勝出，沒人送出的題預設「無人答對」。
+2. 老師可為每題（整題判定一次）改選其他有送出的組別，或標記「無人答對」，每次改動前會先確認。
+3. 按「公布結果」後，所有人看到每題敘述、勝出組、各組答案與順位；公布後不可再改。
+
+**匯出 CSV**（結果已公布）
+1. 老師按「匯出 CSV」，下載 `搶答結果_YYYYMMDD-HHmmss.csv`（UTF-8 含 BOM，Excel 可直接開啟中文）。
+2. 欄位：題號、組別、作答格序號、答案、搶答順位、是否勝出、本題判定。
+3. 以 `=`、`+`、`-`、`@` 開頭的答案會加單引號避免被當成公式；`001`、`1/2` 這類 Excel 會誤轉型的答案也會加單引號。
+
+**寫回 Guided Notes**（結果已公布）
+1. 老師按「寫回 Guided Notes」，先看到確認畫面：將寫入的格、將被覆蓋的格與目前內容、無人答對而不寫入的題。
+2. 確認後把勝出組別的答案寫進試算表對應的作答格；取消則試算表完全不變。
+3. 服務帳戶必須是該試算表的**編輯者**；沒有權限、試算表版面已改變或已有寫回進行中時，會顯示錯誤且不寫入。
+
+**重新開始**
+1. 只在「已結束」與「結果已公布」開放；準備中與搶答中不可用。
+2. 確認後回到「準備中」，清空題庫、作答與結果；**保留組別與學生身分**，學生不需要重新加入。
+3. 之後老師可再匯入題目開始下一場。
+
+## 助教測試指南（用自己的 Guided Notes 測試）
+
+匯入題目與寫回都需要 Google 服務帳戶金鑰，**金鑰不在 repo 中**。請先取得金鑰檔，兩種方式擇一：
+
+- **(a) 自行建立服務帳戶**：依下一節「Google 服務帳戶設定」的步驟 1～3 建立服務帳戶與 JSON 金鑰，並設定 `GOOGLE_APPLICATION_CREDENTIALS`。
+- **(b) 由組員提供金鑰檔**：只透過課程指定的私下管道取得金鑰檔，放在 **repo 以外**的資料夾，不要複製進專案、不要貼到文件、聊天或 commit；再把 `GOOGLE_APPLICATION_CREDENTIALS` 設為該檔案路徑，重新啟動後端。
+
+取得金鑰後測試自己的 Guided Notes：
+
+1. 試算表必須是**原生 Google 試算表**；上傳的 .xlsx 要先「另存為 Google 試算表」。
+2. 老師登入後在「匯入題目」複製**服務帳戶 email**，到試算表「共用」，加為**編輯者**。
+3. 貼上試算表連結（或 ID）按「匯入」。
+4. 想測試寫回時，請先複製一份試算表再測，避免覆蓋正式講義。
+
+完整的人工驗證步驟見 [`specs/005-export-and-restart/quickstart.md`](./specs/005-export-and-restart/quickstart.md)；試算表範本在 [`specs/002-guided-notes-import/samples/`](./specs/002-guided-notes-import/samples/)。
 
 ## 匯入題目（子功能 2）：Google 服務帳戶設定
 
@@ -81,15 +157,23 @@ uv run pytest
 
 ```powershell
 cd frontend
-npm test
+npm test -- --run
 ```
 
-人工驗證步驟與記錄見 [`specs/001-login-group-phase-sync/quickstart.md`](./specs/001-login-group-phase-sync/quickstart.md) 與
-[`manual-verification.md`](./specs/001-login-group-phase-sync/manual-verification.md)。
+前端建置（先做 TypeScript 型別檢查再打包）：
+
+```powershell
+cd frontend
+npm run build
+```
+
+自動測試不需要金鑰、不連網（Google 行為由假的閘道模擬）。
+
+人工驗證步驟在各子功能的 `quickstart.md`，執行紀錄在 `manual-verification.md`，位置見上方「文件」表格。
 
 ## 圖表
 
-PlantUML 原始檔在 `diagrams/`。`plantuml.jar` 不進 repo；下載後放在專案根目錄，需要 Java 與 Graphviz，重新產生 PNG：
+PlantUML 原始檔與 PNG 在 `diagrams/`（PNG 的寬與高都須小於 4096 px）。`plantuml.jar` 不進 repo；下載後放在專案根目錄，需要 Java 與 Graphviz，重新產生 PNG：
 
 ```powershell
 java -jar plantuml.jar "./diagrams/*.puml"
