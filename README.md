@@ -1,26 +1,28 @@
 # Vibe Coding 課堂搶答系統
 
 課堂搶答系統：老師登入後管理組別並切換活動階段，學生以組別代碼加入，所有分頁即時同步階段。
-**子功能 1～5 已全部完成並合併**：
+**5 個子功能（編號依 [`docs/feature-breakdown.md`](./docs/feature-breakdown.md)）已全部完成並合併**：
 
-1. 登入、組別加入與活動階段同步
-2. 老師直接從 Google 試算表匯入 Guided Notes 題目
-3. 題目敘述
-4. 搶答與結果確認
-5. 結果匯出（CSV、寫回 Guided Notes）與重新開始
+1. 子功能 1：登入、組別加入與活動階段同步
+2. 子功能 2：老師直接從 Google 試算表匯入 Guided Notes 題目
+3. 子功能 2 補充：題目敘述匯入
+4. 子功能 3＋4：搶答與結果確認
+5. 子功能 5：結果匯出（CSV、寫回 Guided Notes）與重新開始
+
+子功能 1 的人工驗證（任務 T072、T073）尚未執行。
 
 - 前端：React + TypeScript（Vite）
 - 後端：Python FastAPI（Uvicorn），狀態全部存在記憶體，重啟即清空
 
 ## 文件
 
-| 子功能 | 設計文件 | 人工驗證紀錄 |
-|--------|----------|--------------|
-| 1 登入、組別、階段同步 | [`specs/001-login-group-phase-sync/`](./specs/001-login-group-phase-sync/) | [`manual-verification.md`](./specs/001-login-group-phase-sync/manual-verification.md) |
-| 2 Guided Notes 匯入 | [`specs/002-guided-notes-import/`](./specs/002-guided-notes-import/) | [`manual-verification.md`](./specs/002-guided-notes-import/manual-verification.md) |
-| 3 題目敘述 | [`specs/003-question-descriptions/`](./specs/003-question-descriptions/) | [`manual-verification.md`](./specs/003-question-descriptions/manual-verification.md) |
-| 4 搶答與結果確認 | [`specs/004-answering-and-results/`](./specs/004-answering-and-results/) | [`manual-verification.md`](./specs/004-answering-and-results/manual-verification.md) |
-| 5 匯出與重新開始 | [`specs/005-export-and-restart/`](./specs/005-export-and-restart/) | [`manual-verification.md`](./specs/005-export-and-restart/manual-verification.md) |
+| 子功能 | spec 資料夾 | 設計文件 | 人工驗證紀錄 |
+|--------|-------------|----------|--------------|
+| 1 登入、組別、階段同步 | `specs/001-login-group-phase-sync` | [`specs/001-login-group-phase-sync/`](./specs/001-login-group-phase-sync/) | [`manual-verification.md`](./specs/001-login-group-phase-sync/manual-verification.md)（T072、T073 尚未執行） |
+| 2 Guided Notes 匯入 | `specs/002-guided-notes-import` | [`specs/002-guided-notes-import/`](./specs/002-guided-notes-import/) | [`manual-verification.md`](./specs/002-guided-notes-import/manual-verification.md) |
+| 2 補充 題目敘述匯入 | `specs/003-question-descriptions` | [`specs/003-question-descriptions/`](./specs/003-question-descriptions/) | [`manual-verification.md`](./specs/003-question-descriptions/manual-verification.md) |
+| 3＋4 搶答與結果確認 | `specs/004-answering-and-results` | [`specs/004-answering-and-results/`](./specs/004-answering-and-results/) | [`manual-verification.md`](./specs/004-answering-and-results/manual-verification.md) |
+| 5 結果匯出與重新開始 | `specs/005-export-and-restart` | [`specs/005-export-and-restart/`](./specs/005-export-and-restart/) | [`manual-verification.md`](./specs/005-export-and-restart/manual-verification.md) |
 
 - [`docs/feature-breakdown.md`](./docs/feature-breakdown.md)：系統簡介與五個子功能的拆分、依賴關係與驗證方式。
 - [`diagrams/`](./diagrams/)：各子功能的 PlantUML 類別圖、時序圖（`.puml` 原始檔與 `.png`）與 `system-component` 系統元件圖。
@@ -72,6 +74,7 @@ npm run dev
 1. 學生用組別代碼加入，搶答中看到題目並作答。
 2. 一題有多個作答格（題組）時，**整題一次送出**，不能只送其中一格。
 3. 每個作答格最多 **200 字**（去除前後空白後以字元計）；超過會拒絕並指出是哪一格。
+4. **每組每題只能送出一次**，送出後不可撤回或修改；每格不可空白（同題組內任一格不合格，整題被拒絕）。
 
 **結果確認與公布**
 1. 搶答結束後，學生只看到「老師確認中」；老師看到每題的送出順序與各組答案，預設由順位 1 的組別勝出，沒人送出的題預設「無人答對」。
